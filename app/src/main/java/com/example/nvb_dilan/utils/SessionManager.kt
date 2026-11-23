@@ -29,7 +29,7 @@ class SessionManager(context: Context) {
             putString(KEY_NO_HP, user.no_hp)
             putInt(KEY_SALDO_POIN, user.saldo_poin)
             putString(KEY_LEVEL_MEMBER, user.level_member)
-            putString(KEY_ROLE, user.role)
+            putString(KEY_ROLE, "user")
             apply()
         }
     }
@@ -45,7 +45,7 @@ class SessionManager(context: Context) {
             no_hp = pref.getString(KEY_NO_HP, "") ?: "",
             saldo_poin = pref.getInt(KEY_SALDO_POIN, 500),
             level_member = pref.getString(KEY_LEVEL_MEMBER, "Gold Member") ?: "Gold Member",
-            role = pref.getString(KEY_ROLE, "user") ?: "user"
+            role = "user"
         )
     }
 
@@ -54,8 +54,6 @@ class SessionManager(context: Context) {
     }
 
     fun isLoggedIn(): Boolean = pref.getBoolean(KEY_IS_LOGIN, false)
-
-    fun isAdmin(): Boolean = pref.getString(KEY_ROLE, "user") == "admin"
 
     fun logout() {
         pref.edit().clear().apply()

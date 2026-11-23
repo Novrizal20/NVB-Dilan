@@ -1,6 +1,7 @@
 package com.example.nvb_dilan.Home.myProjek
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -23,7 +24,7 @@ class login : AppCompatActivity() {
 
         val sessionManager = SessionManager(this)
 
-        // Pengaman: kalau sudah login, langsung ke area Member+ Hub
+        // Pengaman: kalau sudah login sebagai pelanggan, langsung ke area Member+ Hub
         if (sessionManager.isLoggedIn()) {
             startActivity(Intent(this, BaseActivity::class.java))
             finish()
@@ -43,16 +44,31 @@ class login : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            // Pengalihan otomatis untuk akun Admin ke Dashboard Web
+            if (usernameInput.equals("admin", ignoreCase = true)) {
+                Toast.makeText(this, "Akun Admin hanya dapat diakses melalui Dashboard Web Kopi Kenangan!", Toast.LENGTH_LONG).show()
+                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://project-kel9.vercel.app/"))
+                startActivity(webIntent)
+                return@setOnClickListener
+            }
+
             lifecycleScope.launch {
                 try {
                     val response = SupabaseClient.instance.loginUser("eq.$usernameInput", "eq.$passwordInput")
                     if (response.isSuccessful && !response.body().isNullOrEmpty()) {
                         val user = response.body()!![0]
 
-                        // Simpan ke SessionManager
+                        // Jika akun di Supabase memiliki role admin -> Arahkan ke Web
+                        if (user.role.equals("admin", ignoreCase = true)) {
+                            Toast.makeText(this@login, "Akun Admin hanya dapat diakses melalui Dashboard Web Kopi Kenangan!", Toast.LENGTH_LONG).show()
+                            val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://project-kel9.vercel.app/"))
+                            startActivity(webIntent)
+                            return@launch
+                        }
+
+                        // Simpan sesi pelanggan di HP
                         sessionManager.saveUser(user)
 
-                        // Simpan juga ke user_pref untuk kompatibilitas
                         val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
                         sharedPref.edit()
                             .putBoolean("isLogin", true)
@@ -76,10 +92,9 @@ class login : AppCompatActivity() {
                         val savedUser = sharedPref.getString("reg_username", null)
                         val savedPass = sharedPref.getString("reg_password", null)
 
-                        val isRule1Valid = usernameInput == passwordInput
-                        val isRule2Valid = !savedUser.isNullOrEmpty() && savedPass == passwordInput && usernameInput == savedUser
+                        val isRuleValid = !savedUser.isNullOrEmpty() && savedPass == passwordInput && usernameInput == savedUser
 
-                        if (isRule1Valid || isRule2Valid) {
+                        if (isRuleValid) {
                             val fallbackUser = UserModel(
                                 id = 1L,
                                 nama_lengkap = sharedPref.getString("reg_name", usernameInput) ?: usernameInput,
@@ -89,7 +104,7 @@ class login : AppCompatActivity() {
                                 no_hp = sharedPref.getString("reg_phone", "08123456789") ?: "08123456789",
                                 saldo_poin = sharedPref.getInt("saldo_poin", 500),
                                 level_member = "Gold Member",
-                                role = if (usernameInput == "admin") "admin" else "user"
+                                role = "user"
                             )
                             sessionManager.saveUser(fallbackUser)
 
@@ -109,15 +124,13 @@ class login : AppCompatActivity() {
                         }
                     }
                 } catch (e: Exception) {
-                    // Fallback jika tidak ada koneksi internet
                     val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
                     val savedUser = sharedPref.getString("reg_username", null)
                     val savedPass = sharedPref.getString("reg_password", null)
 
-                    val isRule1Valid = usernameInput == passwordInput
-                    val isRule2Valid = !savedUser.isNullOrEmpty() && savedPass == passwordInput && usernameInput == savedUser
+                    val isRuleValid = !savedUser.isNullOrEmpty() && savedPass == passwordInput && usernameInput == savedUser
 
-                    if (isRule1Valid || isRule2Valid) {
+                    if (isRuleValid) {
                         val fallbackUser = UserModel(
                             id = 1L,
                             nama_lengkap = sharedPref.getString("reg_name", usernameInput) ?: usernameInput,
@@ -127,7 +140,7 @@ class login : AppCompatActivity() {
                             no_hp = sharedPref.getString("reg_phone", "08123456789") ?: "08123456789",
                             saldo_poin = sharedPref.getInt("saldo_poin", 500),
                             level_member = "Gold Member",
-                            role = if (usernameInput == "admin") "admin" else "user"
+                            role = "user"
                         )
                         sessionManager.saveUser(fallbackUser)
 
