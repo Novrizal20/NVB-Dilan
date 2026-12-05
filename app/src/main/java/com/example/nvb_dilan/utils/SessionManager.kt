@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.example.nvb_dilan.data.model.UserModel
 
-class SessionManager(context: Context) {
+class SessionManager(private val context: Context) {
     private val pref: SharedPreferences = context.getSharedPreferences("user_session", Context.MODE_PRIVATE)
 
     companion object {
@@ -51,6 +51,24 @@ class SessionManager(context: Context) {
 
     fun updateSaldoPoin(saldo: Int) {
         pref.edit().putInt(KEY_SALDO_POIN, saldo).apply()
+    }
+
+    fun saveProfilePhotoUri(uriString: String) {
+        val username = getUser()?.username?.ifEmpty { null }
+            ?: pref.getString(KEY_USERNAME, "default")
+            ?: "default"
+
+        val photoPref = context.getSharedPreferences("user_profile_photos", Context.MODE_PRIVATE)
+        photoPref.edit().putString("photo_uri_$username", uriString).apply()
+    }
+
+    fun getProfilePhotoUri(): String? {
+        val username = getUser()?.username?.ifEmpty { null }
+            ?: pref.getString(KEY_USERNAME, "default")
+            ?: "default"
+
+        val photoPref = context.getSharedPreferences("user_profile_photos", Context.MODE_PRIVATE)
+        return photoPref.getString("photo_uri_$username", null)
     }
 
     fun isLoggedIn(): Boolean = pref.getBoolean(KEY_IS_LOGIN, false)

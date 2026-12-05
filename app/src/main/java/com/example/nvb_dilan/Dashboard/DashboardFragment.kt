@@ -2,6 +2,7 @@ package com.example.nvb_dilan.Dashboard
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
@@ -91,6 +92,18 @@ class DashboardFragment : Fragment() {
     private fun updateDataDashboard() {
         val sessionManager = SessionManager(requireContext())
         val userSession = sessionManager.getUser()
+
+        // Muat foto profil dari SessionManager ke header Dashboard
+        val savedPhotoUriStr = sessionManager.getProfilePhotoUri()
+        if (!savedPhotoUriStr.isNullOrEmpty()) {
+            try {
+                binding.imgProfile.setImageURI(Uri.parse(savedPhotoUriStr))
+            } catch (e: Exception) {
+                binding.imgProfile.setImageResource(R.drawable.foto_gue)
+            }
+        } else {
+            binding.imgProfile.setImageResource(R.drawable.foto_gue)
+        }
 
         val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
         val name = userSession?.nama_lengkap?.ifEmpty { null }

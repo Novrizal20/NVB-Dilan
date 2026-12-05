@@ -49,6 +49,19 @@ interface SupabaseService {
         "Prefer: return=minimal"
     )
     @PATCH("users")
+    suspend fun updateUser(
+        @Query("id") id: String,
+        @Body body: Map<String, @JvmSuppressWildcards Any>
+    ): Response<Unit>
+
+    @Headers(
+        "apikey: $API_KEY",
+        "Authorization: Bearer $API_KEY",
+        "Accept-Profile: mobile",
+        "Content-Profile: mobile",
+        "Prefer: return=minimal"
+    )
+    @PATCH("users")
     suspend fun updateSaldoPoin(
         @Query("id") id: String,
         @Body body: Map<String, @JvmSuppressWildcards Any>

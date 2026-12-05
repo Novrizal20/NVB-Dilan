@@ -32,7 +32,9 @@
                     android:id="@+id/imgProfile"
                     android:layout_width="64dp"
                     android:layout_height="64dp"
+                    android:clickable="true"
                     android:contentDescription="Foto profil"
+                    android:focusable="true"
                     android:scaleType="centerCrop"
                     android:src="@drawable/foto_gue"
                     app:layout_constraintStart_toStartOf="parent"
@@ -40,6 +42,19 @@
                     app:shapeAppearanceOverlay="@style/CircleImageView"
                     app:strokeColor="@color/member_gold"
                     app:strokeWidth="2dp" />
+
+                <!-- Tombol Kamera Ganti Foto Profil -->
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/btnChangePhoto"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:contentDescription="Ganti Foto Profil"
+                    android:src="@drawable/ic_more"
+                    app:backgroundTint="@color/coffee_brown"
+                    app:fabCustomSize="28dp"
+                    app:layout_constraintBottom_toBottomOf="@+id/imgProfile"
+                    app:layout_constraintEnd_toEndOf="@+id/imgProfile"
+                    app:tint="@color/white" />
 
                 <TextView
                     android:id="@+id/tvNamaProfil"

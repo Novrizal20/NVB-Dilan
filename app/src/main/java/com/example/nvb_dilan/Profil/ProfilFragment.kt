@@ -1,13 +1,23 @@
 package com.example.nvb_dilan.Profil
 
+import android.Manifest
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.example.nvb_dilan.Home.HomeActivity
 import com.example.nvb_dilan.R
 import com.example.nvb_dilan.databinding.FragmentProfilBinding
@@ -19,6 +29,36 @@ import java.util.Locale
 class ProfilFragment : Fragment() {
     private var _binding: FragmentProfilBinding? = null
     private val binding get() = _binding!!
+
+    private var currentPhotoUri: Uri? = null
+
+    private val requestCameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            openCamera()
+        } else {
+            Toast.makeText(requireContext(), "Izin kamera diperlukan untuk mengambil foto profil.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val takePictureLauncher = registerForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success && currentPhotoUri != null) {
+            try {
+                val photoUriStr = currentPhotoUri.toString()
+                binding.imgProfile.setImageURI(currentPhotoUri)
+
+                val sessionManager = SessionManager(requireContext())
+                sessionManager.saveProfilePhotoUri(photoUriStr)
+
+                Toast.makeText(requireContext(), "Foto profil berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(requireContext(), "Gagal menampilkan foto profil: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -35,6 +75,18 @@ class ProfilFragment : Fragment() {
         }
 
         val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
+
+        // Klik foto profil atau tombol kamera -> Ganti Foto Profil
+        val changePhotoAction = {
+            if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                openCamera()
+            } else {
+                requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+        }
+
+        binding.btnChangePhoto.setOnClickListener { changePhotoAction() }
+        binding.imgProfile.setOnClickListener { changePhotoAction() }
 
         // Klik Data Akun Diri -> Buka EditProfilActivity
         binding.rowDataAkun.setOnClickListener {
@@ -120,6 +172,28 @@ class ProfilFragment : Fragment() {
         updateDataProfil()
     }
 
+    private fun createImageUri(): Uri? {
+        val context = requireContext()
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "PROFILE_${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/MembershipApp")
+            }
+        }
+        return context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+    }
+
+    private fun openCamera() {
+        val uri = createImageUri()
+        if (uri != null) {
+            currentPhotoUri = uri
+            takePictureLauncher.launch(uri)
+        } else {
+            Toast.makeText(requireContext(), "Gagal membuat file foto di MediaStore", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun updateDataProfil() {
         val sessionManager = SessionManager(requireContext())
         val userSession = sessionManager.getUser()
@@ -141,6 +215,18 @@ class ProfilFragment : Fragment() {
 
         binding.tvNamaProfil.text = name
         binding.tvKontak.text = "$email • $phone"
+
+        // Muat foto profil dari SessionManager secara lokal
+        val savedPhotoUriStr = sessionManager.getProfilePhotoUri()
+        if (!savedPhotoUriStr.isNullOrEmpty()) {
+            try {
+                binding.imgProfile.setImageURI(Uri.parse(savedPhotoUriStr))
+            } catch (e: Exception) {
+                binding.imgProfile.setImageResource(R.drawable.foto_gue)
+            }
+        } else {
+            binding.imgProfile.setImageResource(R.drawable.foto_gue)
+        }
 
         val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 7450)
         val saldoFormatted = String.format(Locale("id", "ID"), "%,d", saldo).replace(',', '.')

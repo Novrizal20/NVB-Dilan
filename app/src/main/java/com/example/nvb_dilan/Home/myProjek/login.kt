@@ -36,128 +36,87 @@ class login : AppCompatActivity() {
         setupToolbar(binding.layoutToolbar.toolbar, getString(R.string.title_login))
 
         binding.btnSubmit.setOnClickListener {
-            val usernameInput = binding.etEmail.text.toString().trim()
-            val passwordInput = binding.etPassword.text.toString().trim()
+            val username = binding.etEmail.text.toString().trim()
+            val password = binding.etPassword.text.toString().trim()
 
-            if (usernameInput.isEmpty() || passwordInput.isEmpty()) {
+            if (username.isEmpty() || password.isEmpty()) {
                 Toast.makeText(this, "Username dan password harus diisi!", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
             // Pengalihan otomatis untuk akun Admin ke Dashboard Web
-            if (usernameInput.equals("admin", ignoreCase = true)) {
+            if (username.equals("admin", ignoreCase = true)) {
                 Toast.makeText(this, "Akun Admin hanya dapat diakses melalui Dashboard Web Kopi Kenangan!", Toast.LENGTH_LONG).show()
                 val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://project-kel9.vercel.app/"))
                 startActivity(webIntent)
                 return@setOnClickListener
             }
 
+            val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
+            val savedUser = sharedPref.getString("reg_username", null)
+            val savedPass = sharedPref.getString("reg_password", null)
+            val savedName = sharedPref.getString("reg_name", null)
+            val savedEmail = sharedPref.getString("reg_email", null)
+            val savedPhone = sharedPref.getString("reg_phone", null)
+
+            // Validasi ketat: Wajib sesuai dengan data registrasi lokal (Register & OTP)
+            val isLocalValid = !savedUser.isNullOrEmpty() && !savedPass.isNullOrEmpty() &&
+                    username.equals(savedUser, ignoreCase = true) && password == savedPass
+
             lifecycleScope.launch {
+                var isSupabaseValid = false
+                var supabaseUser: UserModel? = null
+
                 try {
-                    val response = SupabaseClient.instance.loginUser("eq.$usernameInput", "eq.$passwordInput")
+                    val response = SupabaseClient.instance.loginUser("eq.$username", "eq.$password")
                     if (response.isSuccessful && !response.body().isNullOrEmpty()) {
                         val user = response.body()!![0]
-
-                        // Jika akun di Supabase memiliki role admin -> Arahkan ke Web
-                        if (user.role.equals("admin", ignoreCase = true)) {
-                            Toast.makeText(this@login, "Akun Admin hanya dapat diakses melalui Dashboard Web Kopi Kenangan!", Toast.LENGTH_LONG).show()
-                            val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://project-kel9.vercel.app/"))
-                            startActivity(webIntent)
-                            return@launch
-                        }
-
-                        // Simpan sesi pelanggan di HP
-                        sessionManager.saveUser(user)
-
-                        val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
-                        sharedPref.edit()
-                            .putBoolean("isLogin", true)
-                            .putString("username", user.username)
-                            .putString("reg_name", user.nama_lengkap)
-                            .putString("reg_email", user.email)
-                            .putString("reg_phone", user.no_hp)
-                            .putInt("saldo_poin", user.saldo_poin)
-                            .apply()
-
-                        Toast.makeText(this@login, "Selamat datang, ${user.nama_lengkap}!", Toast.LENGTH_SHORT).show()
-
-                        val intent = Intent(this@login, BaseActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                        }
-                        startActivity(intent)
-                        finish()
-                    } else {
-                        // Fallback lokal jika Supabase mengembalikan daftar kosong / offline
-                        val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
-                        val savedUser = sharedPref.getString("reg_username", null)
-                        val savedPass = sharedPref.getString("reg_password", null)
-
-                        val isRuleValid = !savedUser.isNullOrEmpty() && savedPass == passwordInput && usernameInput == savedUser
-
-                        if (isRuleValid) {
-                            val fallbackUser = UserModel(
-                                id = 1L,
-                                nama_lengkap = sharedPref.getString("reg_name", usernameInput) ?: usernameInput,
-                                username = usernameInput,
-                                email = sharedPref.getString("reg_email", "$usernameInput@gmail.com") ?: "$usernameInput@gmail.com",
-                                password = passwordInput,
-                                no_hp = sharedPref.getString("reg_phone", "08123456789") ?: "08123456789",
-                                saldo_poin = sharedPref.getInt("saldo_poin", 500),
-                                level_member = "Gold Member",
-                                role = "user"
-                            )
-                            sessionManager.saveUser(fallbackUser)
-
-                            sharedPref.edit().putBoolean("isLogin", true).putString("username", usernameInput).apply()
-
-                            val intent = Intent(this@login, BaseActivity::class.java).apply {
-                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                            }
-                            startActivity(intent)
-                            finish()
-                        } else {
-                            MaterialAlertDialogBuilder(this@login)
-                                .setTitle("Login Gagal")
-                                .setMessage("Username atau Password salah! Silakan coba lagi.")
-                                .setPositiveButton("OK", null)
-                                .show()
+                        if (!user.role.equals("admin", ignoreCase = true)) {
+                            supabaseUser = user
+                            isSupabaseValid = true
                         }
                     }
                 } catch (e: Exception) {
-                    val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
-                    val savedUser = sharedPref.getString("reg_username", null)
-                    val savedPass = sharedPref.getString("reg_password", null)
+                    // Abaikan jika offline
+                }
 
-                    val isRuleValid = !savedUser.isNullOrEmpty() && savedPass == passwordInput && usernameInput == savedUser
+                if (isLocalValid || isSupabaseValid) {
+                    val activeUser = supabaseUser ?: UserModel(
+                        id = 1L,
+                        nama_lengkap = savedName ?: username,
+                        username = savedUser ?: username,
+                        email = savedEmail ?: "$username@gmail.com",
+                        password = password,
+                        no_hp = savedPhone ?: "+62 821-4412-998",
+                        saldo_poin = sharedPref.getInt("saldo_poin", 7450),
+                        level_member = "Gold Member",
+                        role = "user"
+                    )
 
-                    if (isRuleValid) {
-                        val fallbackUser = UserModel(
-                            id = 1L,
-                            nama_lengkap = sharedPref.getString("reg_name", usernameInput) ?: usernameInput,
-                            username = usernameInput,
-                            email = sharedPref.getString("reg_email", "$usernameInput@gmail.com") ?: "$usernameInput@gmail.com",
-                            password = passwordInput,
-                            no_hp = sharedPref.getString("reg_phone", "08123456789") ?: "08123456789",
-                            saldo_poin = sharedPref.getInt("saldo_poin", 500),
-                            level_member = "Gold Member",
-                            role = "user"
-                        )
-                        sessionManager.saveUser(fallbackUser)
+                    sessionManager.saveUser(activeUser)
 
-                        sharedPref.edit().putBoolean("isLogin", true).putString("username", usernameInput).apply()
+                    sharedPref.edit()
+                        .putBoolean("isLogin", true)
+                        .putString("username", activeUser.username)
+                        .putString("reg_name", activeUser.nama_lengkap)
+                        .putString("reg_email", activeUser.email)
+                        .putString("reg_phone", activeUser.no_hp)
+                        .putInt("saldo_poin", activeUser.saldo_poin)
+                        .apply()
 
-                        val intent = Intent(this@login, BaseActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                        }
-                        startActivity(intent)
-                        finish()
-                    } else {
-                        MaterialAlertDialogBuilder(this@login)
-                            .setTitle("Login Gagal")
-                            .setMessage("Username atau Password salah! Silakan coba lagi.")
-                            .setPositiveButton("OK", null)
-                            .show()
+                    Toast.makeText(this@login, "Selamat datang, ${activeUser.nama_lengkap}!", Toast.LENGTH_SHORT).show()
+
+                    val intent = Intent(this@login, BaseActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     }
+                    startActivity(intent)
+                    finish()
+                } else {
+                    MaterialAlertDialogBuilder(this@login)
+                        .setTitle("Login Gagal")
+                        .setMessage("Username atau Password tidak terdaftar! Silakan lakukan pendaftaran terlebih dahulu melalui halaman Register & OTP.")
+                        .setPositiveButton("OK", null)
+                        .show()
                 }
             }
         }
