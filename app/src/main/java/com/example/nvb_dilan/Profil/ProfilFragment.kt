@@ -156,7 +156,7 @@ class ProfilFragment : Fragment() {
         }
 
         binding.rowSandi.setOnClickListener {
-            showInfo("Keamanan Kata Sandi", "Kata sandi akun diatur saat login. Fitur ubah kata sandi masuk roadmap Fase 2.")
+            startActivity(Intent(requireContext(), ChangePasswordActivity::class.java))
         }
         binding.rowBantuan.setOnClickListener {
             showInfo("Pusat Bantuan Pelanggan", "Butuh bantuan penukaran poin atau transaksi? Hubungi kasir di outlet terdekat atau baca Syarat & Ketentuan Penggunaan.")

@@ -81,7 +81,7 @@ class login : AppCompatActivity() {
                 }
 
                 if (isLocalValid || isSupabaseValid) {
-                    val activeUser = supabaseUser ?: UserModel(
+                    val baseUser = supabaseUser ?: UserModel(
                         id = 1L,
                         nama_lengkap = savedName ?: username,
                         username = savedUser ?: username,
@@ -93,11 +93,16 @@ class login : AppCompatActivity() {
                         role = "user"
                     )
 
+                    // Pastikan password yang digunakan saat login tersimpan secara presisi
+                    val activeUser = baseUser.copy(password = password)
+
                     sessionManager.saveUser(activeUser)
 
                     sharedPref.edit()
                         .putBoolean("isLogin", true)
                         .putString("username", activeUser.username)
+                        .putString("password", password)
+                        .putString("reg_password", password)
                         .putString("reg_name", activeUser.nama_lengkap)
                         .putString("reg_email", activeUser.email)
                         .putString("reg_phone", activeUser.no_hp)

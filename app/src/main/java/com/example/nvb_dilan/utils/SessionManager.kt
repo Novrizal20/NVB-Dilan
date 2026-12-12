@@ -13,6 +13,7 @@ class SessionManager(private val context: Context) {
         private const val KEY_NAMA_LENGKAP = "nama_lengkap"
         private const val KEY_USERNAME = "username"
         private const val KEY_EMAIL = "email"
+        private const val KEY_PASSWORD = "password"
         private const val KEY_NO_HP = "no_hp"
         private const val KEY_SALDO_POIN = "saldo_poin"
         private const val KEY_LEVEL_MEMBER = "level_member"
@@ -26,6 +27,7 @@ class SessionManager(private val context: Context) {
             putString(KEY_NAMA_LENGKAP, user.nama_lengkap)
             putString(KEY_USERNAME, user.username)
             putString(KEY_EMAIL, user.email)
+            putString(KEY_PASSWORD, user.password)
             putString(KEY_NO_HP, user.no_hp)
             putInt(KEY_SALDO_POIN, user.saldo_poin)
             putString(KEY_LEVEL_MEMBER, user.level_member)
@@ -41,12 +43,16 @@ class SessionManager(private val context: Context) {
             nama_lengkap = pref.getString(KEY_NAMA_LENGKAP, "") ?: "",
             username = pref.getString(KEY_USERNAME, "") ?: "",
             email = pref.getString(KEY_EMAIL, "") ?: "",
-            password = "",
+            password = pref.getString(KEY_PASSWORD, "") ?: "",
             no_hp = pref.getString(KEY_NO_HP, "") ?: "",
             saldo_poin = pref.getInt(KEY_SALDO_POIN, 500),
             level_member = pref.getString(KEY_LEVEL_MEMBER, "Gold Member") ?: "Gold Member",
             role = "user"
         )
+    }
+
+    fun updatePassword(newPassword: String) {
+        pref.edit().putString(KEY_PASSWORD, newPassword).apply()
     }
 
     fun updateSaldoPoin(saldo: Int) {
