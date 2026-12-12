@@ -18,12 +18,15 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.nvb_dilan.Home.HomeActivity
 import com.example.nvb_dilan.R
+import com.example.nvb_dilan.data.api.SupabaseClient
 import com.example.nvb_dilan.databinding.FragmentProfilBinding
 import com.example.nvb_dilan.utils.SessionManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 class ProfilFragment : Fragment() {
@@ -190,17 +193,17 @@ class ProfilFragment : Fragment() {
 
         val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
 
-        val name = userSession?.nama_lengkap?.ifEmpty { null }
-            ?: sharedPref.getString("reg_name", null)
+        val name = sharedPref.getString("reg_name", null)?.ifEmpty { null }
+            ?: userSession?.nama_lengkap?.ifEmpty { null }
             ?: sharedPref.getString("username", null)
             ?: "Novrizal"
 
-        val email = userSession?.email?.ifEmpty { null }
-            ?: sharedPref.getString("reg_email", null)
-            ?: "Novrizal@gmail.com"
+        val email = sharedPref.getString("reg_email", null)?.ifEmpty { null }
+            ?: userSession?.email?.ifEmpty { null }
+            ?: "$name@gmail.com"
 
-        val phone = userSession?.no_hp?.ifEmpty { null }
-            ?: sharedPref.getString("reg_phone", null)
+        val phone = sharedPref.getString("reg_phone", null)?.ifEmpty { null }
+            ?: userSession?.no_hp?.ifEmpty { null }
             ?: "+62 821-4412-998"
 
         binding.tvNamaProfil.text = name
@@ -218,18 +221,81 @@ class ProfilFragment : Fragment() {
             binding.imgProfile.setImageResource(R.drawable.foto_gue)
         }
 
-        val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 7450)
+        val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 500)
         val saldoFormatted = String.format(Locale("id", "ID"), "%,d", saldo).replace(',', '.')
 
         binding.tvStatPoin.text = saldoFormatted
-        binding.tvKemajuanNilai.text = "$saldoFormatted / 10.000 Poin"
 
-        binding.progressKemajuan.max = 10000
-        binding.progressKemajuan.progress = saldo.coerceAtMost(10000)
+        val levelNum: Int
+        val tierName: String
+        val threshold: Int
+        val nextName: String
 
-        val sisa = (10000 - saldo).coerceAtLeast(0)
+        when {
+            saldo < 2500 -> {
+                levelNum = 1
+                tierName = "Bronze Member"
+                threshold = 2500
+                nextName = "Silver"
+            }
+            saldo < 5000 -> {
+                levelNum = 2
+                tierName = "Silver Member"
+                threshold = 5000
+                nextName = "Gold"
+            }
+            saldo < 10000 -> {
+                levelNum = 3
+                tierName = "Gold Member"
+                threshold = 10000
+                nextName = "Platinum"
+            }
+            else -> {
+                levelNum = 4
+                tierName = "Platinum Member"
+                threshold = 10000
+                nextName = "Maksimal"
+            }
+        }
+
+        binding.tvTingkatJudul.text = "Tingkat Eksklusif Level $levelNum dari 4"
+        binding.tvTingkatNama.text = tierName
+        binding.tvBadgeSejak.text = tierName.uppercase()
+
+        binding.progressKemajuan.max = threshold
+        binding.progressKemajuan.progress = saldo.coerceAtMost(threshold)
+
+        binding.tvKemajuanNilai.text = "$saldoFormatted / ${String.format(Locale("id", "ID"), "%,d", threshold).replace(',', '.')} Poin"
+
+        val sisa = (threshold - saldo).coerceAtLeast(0)
         val sisaFormatted = String.format(Locale("id", "ID"), "%,d", sisa).replace(',', '.')
-        binding.tvKemajuanLabel.text = "Menuju Platinum ($sisaFormatted Poin lagi)"
+        if (levelNum < 4) {
+            binding.tvKemajuanLabel.text = "Menuju $nextName ($sisaFormatted Poin lagi)"
+        } else {
+            binding.tvKemajuanLabel.text = "Tingkat Tertinggi (Platinum Member)"
+        }
+
+        // Muat jumlah transaksi & kupon aktif secara dinamis (Lokal + Supabase Sync)
+        val localTransaksiCount = sharedPref.getInt("stat_transaksi", 0)
+        val localKuponCount = sharedPref.getInt("stat_kupon", 0)
+        binding.tvStatTransaksi.text = localTransaksiCount.toString()
+        binding.tvStatKupon.text = localKuponCount.toString()
+
+        val userId = userSession?.id ?: 1L
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val response = SupabaseClient.instance.getTransaksi("eq.$userId")
+                if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                    val list = response.body()!!
+                    val totalTransaksi = maxOf(list.size, localTransaksiCount)
+                    val kuponAktif = maxOf(list.count { it.tipe == "TUKAR_VOUCHER" }, localKuponCount)
+                    binding.tvStatTransaksi.text = totalTransaksi.toString()
+                    binding.tvStatKupon.text = kuponAktif.toString()
+                }
+            } catch (e: Exception) {
+                // Pertahankan nilai lokal jika offline
+            }
+        }
     }
 
     override fun onDestroyView() {

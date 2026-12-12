@@ -95,9 +95,13 @@ class DetailMenuActivity : AppCompatActivity() {
             val totalPoinMasuk = totalPoinDapat + bonusTantangan
             val saldoBaru = saldoAwal + totalPoinMasuk
 
-            // Simpan saldo poin baru ke SessionManager & SharedPreferences
+            // Simpan saldo poin baru & increment transaksi ke SessionManager & SharedPreferences
             sessionManager.updateSaldoPoin(saldoBaru)
-            sharedPref.edit().putInt("saldo_poin", saldoBaru).apply()
+            val currentTransaksiCount = sharedPref.getInt("stat_transaksi", 0) + 1
+            sharedPref.edit()
+                .putInt("saldo_poin", saldoBaru)
+                .putInt("stat_transaksi", currentTransaksiCount)
+                .apply()
 
             val totalHargaNum = hargaSatuanNum * jumlah
             val totalHargaStr = "Rp " + String.format(Locale("id", "ID"), "%,d", totalHargaNum).replace(',', '.')

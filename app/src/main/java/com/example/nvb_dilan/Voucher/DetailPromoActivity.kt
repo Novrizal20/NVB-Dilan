@@ -108,7 +108,14 @@ class DetailPromoActivity : AppCompatActivity() {
             // Kurangi saldo poin & simpan ke SessionManager & SharedPreferences
             val sisaPoin = latestSaldo - hargaPoin
             sessionManager.updateSaldoPoin(sisaPoin)
-            sharedPref.edit().putInt("saldo_poin", sisaPoin).apply()
+            
+            val currentKuponCount = sharedPref.getInt("stat_kupon", 0) + 1
+            val currentTransaksiCount = sharedPref.getInt("stat_transaksi", 0) + 1
+            sharedPref.edit()
+                .putInt("saldo_poin", sisaPoin)
+                .putInt("stat_kupon", currentKuponCount)
+                .putInt("stat_transaksi", currentTransaksiCount)
+                .apply()
 
             val sisaFormatted = String.format(Locale("id", "ID"), "%,d", sisaPoin).replace(',', '.')
             binding.tvSaldoKamu.text = "$sisaFormatted Poin"
