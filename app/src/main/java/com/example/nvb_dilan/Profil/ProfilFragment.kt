@@ -123,23 +123,7 @@ class ProfilFragment : Fragment() {
             startActivity(Intent(requireContext(), NotificationSettingsActivity::class.java))
         }
 
-        binding.rowBahasa.setOnClickListener {
-            val bahasa = sharedPref.getString("bahasa", "Indonesia")
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Pilihan Bahasa")
-                .setMessage("Bahasa saat ini: $bahasa")
-                .setPositiveButton("Indonesia") { dialog, _ ->
-                    sharedPref.edit().putString("bahasa", "Indonesia").apply()
-                    dialog.dismiss()
-                    Snackbar.make(binding.root, "Bahasa diubah ke Indonesia", Snackbar.LENGTH_SHORT).setAction("Tutup") { }.show()
-                }
-                .setNegativeButton("English") { dialog, _ ->
-                    sharedPref.edit().putString("bahasa", "English").apply()
-                    dialog.dismiss()
-                    Snackbar.make(binding.root, "Bahasa diubah ke English", Snackbar.LENGTH_SHORT).setAction("Tutup") { }.show()
-                }
-                .show()
-        }
+
 
         binding.rowSandi.setOnClickListener {
             startActivity(Intent(requireContext(), ChangePasswordActivity::class.java))
