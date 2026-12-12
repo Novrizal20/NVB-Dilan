@@ -159,7 +159,7 @@ class ProfilFragment : Fragment() {
             startActivity(Intent(requireContext(), ChangePasswordActivity::class.java))
         }
         binding.rowBantuan.setOnClickListener {
-            showInfo("Pusat Bantuan Pelanggan", "Butuh bantuan penukaran poin atau transaksi? Hubungi kasir di outlet terdekat atau baca Syarat & Ketentuan Penggunaan.")
+            startActivity(Intent(requireContext(), HelpCenterActivity::class.java))
         }
         binding.rowSyarat.setOnClickListener {
             showInfo(
