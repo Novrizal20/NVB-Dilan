@@ -171,7 +171,7 @@ class ProfilFragment : Fragment() {
             )
         }
         binding.rowPrivasi.setOnClickListener {
-            showInfo("Kebijakan Privasi Data", "Data akun dan riwayat transaksi hanya dipakai untuk program Member+ dan tidak dibagikan tanpa persetujuanmu. (Teks contoh)")
+            startActivity(Intent(requireContext(), PrivacyPolicyActivity::class.java))
         }
 
         // Tombol keluar: hapus sesi di SessionManager dan user_pref
