@@ -120,21 +120,7 @@ class ProfilFragment : Fragment() {
         }
 
         binding.rowNotifikasi.setOnClickListener {
-            val aktif = sharedPref.getBoolean("notif", true)
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Manajemen Notifikasi")
-                .setMessage("Notifikasi poin dan voucher saat ini: " + if (aktif) "Aktif" else "Nonaktif")
-                .setPositiveButton("Aktifkan") { dialog, _ ->
-                    sharedPref.edit().putBoolean("notif", true).apply()
-                    dialog.dismiss()
-                    Snackbar.make(binding.root, "Notifikasi diaktifkan", Snackbar.LENGTH_SHORT).setAction("Tutup") { }.show()
-                }
-                .setNegativeButton("Matikan") { dialog, _ ->
-                    sharedPref.edit().putBoolean("notif", false).apply()
-                    dialog.dismiss()
-                    Snackbar.make(binding.root, "Notifikasi dimatikan", Snackbar.LENGTH_SHORT).setAction("Tutup") { }.show()
-                }
-                .show()
+            startActivity(Intent(requireContext(), NotificationSettingsActivity::class.java))
         }
 
         binding.rowBahasa.setOnClickListener {
