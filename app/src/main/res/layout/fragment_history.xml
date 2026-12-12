@@ -86,6 +86,19 @@
                 </androidx.constraintlayout.widget.ConstraintLayout>
             </androidx.cardview.widget.CardView>
 
+            <!-- TabBar (TabLayout) untuk Filter Riwayat Transaksi -->
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/tabLayoutHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:background="@android:color/transparent"
+                app:tabIndicatorColor="@color/espresso"
+                app:tabSelectedTextColor="@color/espresso"
+                app:tabTextColor="@color/deep_navy"
+                app:tabMode="fixed"
+                app:tabGravity="fill" />
+
             <!-- RecyclerView untuk Daftar Riwayat Transaksi -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvHistoryList"

@@ -60,6 +60,24 @@ class ProfilFragment : Fragment() {
         }
     }
 
+    private val pickGalleryLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val photoUriStr = uri.toString()
+                binding.imgProfile.setImageURI(uri)
+
+                val sessionManager = SessionManager(requireContext())
+                sessionManager.saveProfilePhotoUri(photoUriStr)
+
+                Toast.makeText(requireContext(), "Foto profil berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(requireContext(), "Gagal menampilkan foto profil: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -76,13 +94,21 @@ class ProfilFragment : Fragment() {
 
         val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
 
-        // Klik foto profil atau tombol kamera -> Ganti Foto Profil
+        // Klik foto profil atau tombol kamera -> Ganti Foto Profil via Bottom Sheet
         val changePhotoAction = {
-            if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                openCamera()
-            } else {
-                requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-            }
+            val bottomSheet = PhotoOptionBottomSheetFragment(
+                onCameraClick = {
+                    if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        openCamera()
+                    } else {
+                        requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                onGalleryClick = {
+                    pickGalleryLauncher.launch("image/*")
+                }
+            )
+            bottomSheet.show(childFragmentManager, PhotoOptionBottomSheetFragment.TAG)
         }
 
         binding.btnChangePhoto.setOnClickListener { changePhotoAction() }

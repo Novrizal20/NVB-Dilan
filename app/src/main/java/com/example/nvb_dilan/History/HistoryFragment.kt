@@ -15,11 +15,14 @@ import com.example.nvb_dilan.data.api.SupabaseClient
 import com.example.nvb_dilan.databinding.FragmentHistoryBinding
 import com.example.nvb_dilan.utils.SessionManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.launch
 
 class HistoryFragment : Fragment() {
     private var _binding: FragmentHistoryBinding? = null
     private val binding get() = _binding!!
+
+    private var allHistoryList: List<HistoryModel> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -42,8 +45,27 @@ class HistoryFragment : Fragment() {
 
         binding.rvHistoryList.layoutManager = LinearLayoutManager(requireContext())
 
+        setupTabLayout()
+
         // READ: Muat transaksi dari Supabase
         muatTransaksiSupabase()
+    }
+
+    private fun setupTabLayout() {
+        val tabLayout = binding.tabLayoutHistory
+        tabLayout.removeAllTabs()
+        tabLayout.addTab(tabLayout.newTab().setText("Semua"))
+        tabLayout.addTab(tabLayout.newTab().setText("Poin Masuk"))
+        tabLayout.addTab(tabLayout.newTab().setText("Penukaran"))
+
+        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab?) {
+                tab?.let { filterHistoryByTab(it.position) }
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab?) {}
+            override fun onTabReselected(tab: TabLayout.Tab?) {}
+        })
     }
 
     private fun muatTransaksiSupabase() {
@@ -77,7 +99,22 @@ class HistoryFragment : Fragment() {
         }
     }
 
+    private fun filterHistoryByTab(position: Int) {
+        val filteredList = when (position) {
+            1 -> allHistoryList.filter { it.isMasuk }
+            2 -> allHistoryList.filter { !it.isMasuk }
+            else -> allHistoryList
+        }
+        tampilkanListInternal(filteredList)
+    }
+
     private fun tampilkanList(historyList: List<HistoryModel>) {
+        allHistoryList = historyList
+        val selectedPosition = binding.tabLayoutHistory.selectedTabPosition
+        filterHistoryByTab(if (selectedPosition >= 0) selectedPosition else 0)
+    }
+
+    private fun tampilkanListInternal(historyList: List<HistoryModel>) {
         binding.rvHistoryList.adapter = HistoryAdapter(
             historyList,
             onEditCatatan = { item -> dialogEditCatatan(item) },
