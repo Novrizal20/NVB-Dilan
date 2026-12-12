@@ -162,13 +162,7 @@ class ProfilFragment : Fragment() {
             startActivity(Intent(requireContext(), HelpCenterActivity::class.java))
         }
         binding.rowSyarat.setOnClickListener {
-            showInfo(
-                "Syarat & Ketentuan Penggunaan",
-                "1. Poin diperoleh dari setiap transaksi di merchant partner.\n" +
-                "2. Poin dapat ditukar dengan voucher di Katalog Promo.\n" +
-                "3. Voucher tidak dapat diuangkan atau digabungkan dengan promo cash back lain.\n" +
-                "4. Maksimal penukaran 2 voucher per akun setiap minggunya."
-            )
+            startActivity(Intent(requireContext(), SyaratKetentuanActivity::class.java))
         }
         binding.rowPrivasi.setOnClickListener {
             startActivity(Intent(requireContext(), PrivacyPolicyActivity::class.java))
@@ -266,14 +260,6 @@ class ProfilFragment : Fragment() {
         val sisa = (10000 - saldo).coerceAtLeast(0)
         val sisaFormatted = String.format(Locale("id", "ID"), "%,d", sisa).replace(',', '.')
         binding.tvKemajuanLabel.text = "Menuju Platinum ($sisaFormatted Poin lagi)"
-    }
-
-    private fun showInfo(judul: String, pesan: String) {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(judul)
-            .setMessage(pesan)
-            .setPositiveButton("Tutup") { dialog, _ -> dialog.dismiss() }
-            .show()
     }
 
     override fun onDestroyView() {
