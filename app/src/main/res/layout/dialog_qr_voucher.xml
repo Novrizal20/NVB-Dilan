@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/cream"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/tvVoucherTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/outfit_bold"
+        android:text="QR Code Voucher Kasir"
+        android:textColor="@color/espresso"
+        android:textSize="18sp" />
+
+    <TextView
+        android:id="@+id/tvVoucherSubtitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="16dp"
+        android:text="Tunjukkan QR ini kepada kasir untuk ditukar"
+        android:textColor="#666666"
+        android:textSize="12sp" />
+
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        app:cardBackgroundColor="@color/white"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="4dp">
+
+        <ImageView
+            android:id="@+id/imgVoucherQr"
+            android:layout_width="200dp"
+            android:layout_height="200dp"
+            android:contentDescription="QR Code Voucher"
+            android:padding="12dp"
+            android:scaleType="fitCenter" />
+    </com.google.android.material.card.MaterialCardView>
+
+    <TextView
+        android:id="@+id/tvVoucherCode"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/outfit_bold"
+        android:letterSpacing="0.1"
+        android:text="KK-482910"
+        android:textColor="@color/espresso"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/tvVoucherDetails"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:text="Status: Voucher Redeem (-2.500 Poin)"
+        android:textColor="@color/deep_navy"
+        android:textSize="12sp" />
+
+</LinearLayout>

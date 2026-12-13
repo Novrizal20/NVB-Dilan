@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.example.nvb_dilan.BaseActivity
 import com.example.nvb_dilan.R
 import com.example.nvb_dilan.databinding.FragmentPointBinding
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
 
 class PointFragment : Fragment() {
@@ -46,6 +47,31 @@ class PointFragment : Fragment() {
 
         // "Lihat Semua" -> Riwayat Transaksi (HistoryFragment bukan tab, dibuka lewat BaseActivity.showHistory())
         binding.tvLihatSemua.setOnClickListener { (requireActivity() as BaseActivity).showHistory() }
+
+        // Klik kartu riwayat aktivitas poin
+        binding.cardRiwayat1.setOnClickListener {
+            showInfoDialog("Kopi Kenangan - Grand Indonesia", "Kemarin, 14:20", "Pesanan Selesai", "+150 Poin", "Pembelian 2x Kopi Mantan")
+        }
+        binding.cardRiwayat2.setOnClickListener {
+            showInfoDialog("Penukaran Voucher Kopi Diskon Rp 25.000", "14 Apr 2025", "Voucher Redeem", "-2.500 Poin", "Kode Kupon: KK-981245")
+        }
+        binding.cardRiwayat3.setOnClickListener {
+            showInfoDialog("Kopi Kenangan - Kelapa Gading", "12 Apr 2025", "Pesanan Selesai", "+450 Poin", "Pembelian 3x Kopi & Roti")
+        }
+    }
+
+    private fun showInfoDialog(judul: String, waktu: String, status: String, poin: String, catatan: String) {
+        val detailPesan = "Aktivitas: $judul\n\n" +
+                "Waktu: $waktu\n" +
+                "Status: $status\n" +
+                "Poin: $poin\n" +
+                "Catatan / Kupon: $catatan"
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Informasi Transaksi")
+            .setMessage(detailPesan)
+            .setPositiveButton("Tutup", null)
+            .show()
     }
 
     override fun onResume() {

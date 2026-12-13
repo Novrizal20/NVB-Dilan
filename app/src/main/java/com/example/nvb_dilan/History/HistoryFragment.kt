@@ -1,8 +1,6 @@
 package com.example.nvb_dilan.History
 
 import android.os.Bundle
-import android.widget.EditText
-import android.widget.Toast
 import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
@@ -115,11 +113,7 @@ class HistoryFragment : Fragment() {
     }
 
     private fun tampilkanListInternal(historyList: List<HistoryModel>) {
-        binding.rvHistoryList.adapter = HistoryAdapter(
-            historyList,
-            onEditCatatan = { item -> dialogEditCatatan(item) },
-            onDeleteItem = { item -> dialogHapusTransaksi(item) }
-        )
+        binding.rvHistoryList.adapter = HistoryAdapter(historyList)
         binding.tvJumlahTransaksi.text = "${historyList.size} Transaksi"
     }
 
@@ -131,65 +125,6 @@ class HistoryFragment : Fragment() {
             HistoryModel(4L, 1L, "Penukaran Voucher Diskon Rp 25.000", "10 Apr 2025, 16:45", "Voucher Redeem", "-2.500 Poin", false, "Voucher berhasil ditukar")
         )
         tampilkanList(defaultList)
-    }
-
-    private fun dialogEditCatatan(item: HistoryModel) {
-        val ctx = requireContext()
-        val etCatatan = EditText(ctx).apply {
-            hint = "Tulis catatan baru..."
-            setText(item.catatan ?: "")
-        }
-
-        MaterialAlertDialogBuilder(ctx)
-            .setTitle("Edit Catatan Transaksi")
-            .setView(etCatatan)
-            .setPositiveButton("Simpan") { dialog, _ ->
-                val catatanBaru = etCatatan.text.toString().trim()
-                lifecycleScope.launch {
-                    try {
-                        val body = mapOf<String, Any>(
-                            "catatan" to catatanBaru
-                        )
-                        val response = SupabaseClient.instance.updateTransaksi("eq.${item.id}", body)
-                        if (response.isSuccessful) {
-                            Toast.makeText(ctx, "Catatan transaksi diperbarui!", Toast.LENGTH_SHORT).show()
-                            muatTransaksiSupabase()
-                        } else {
-                            Toast.makeText(ctx, "Gagal update (Code ${response.code()})", Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(ctx, "Koneksi Error: ${e.message}", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                dialog.dismiss()
-            }
-            .setNegativeButton("Batal", null)
-            .show()
-    }
-
-    private fun dialogHapusTransaksi(item: HistoryModel) {
-        val ctx = requireContext()
-        MaterialAlertDialogBuilder(ctx)
-            .setTitle("Hapus Riwayat Transaksi?")
-            .setMessage("Apakah Anda yakin ingin menghapus transaksi '${item.judul}'?")
-            .setPositiveButton("Hapus") { dialog, _ ->
-                lifecycleScope.launch {
-                    try {
-                        val response = SupabaseClient.instance.deleteTransaksi("eq.${item.id}")
-                        if (response.isSuccessful) {
-                            Toast.makeText(ctx, "Transaksi berhasil dihapus!", Toast.LENGTH_SHORT).show()
-                            muatTransaksiSupabase()
-                        } else {
-                            Toast.makeText(ctx, "Gagal hapus (Code ${response.code()})", Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(ctx, "Koneksi Error: ${e.message}", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                dialog.dismiss()
-            }
-            .setNegativeButton("Batal", null)
-            .show()
     }
 
     override fun onDestroyView() {

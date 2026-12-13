@@ -2,6 +2,7 @@ package com.example.nvb_dilan.data.api
 
 import com.example.nvb_dilan.data.model.TransaksiModel
 import com.example.nvb_dilan.data.model.UserModel
+import com.example.nvb_dilan.data.model.UserVoucherModel
 import com.example.nvb_dilan.data.model.VoucherModel
 import retrofit2.Response
 import retrofit2.http.Body
@@ -159,5 +160,41 @@ interface SupabaseService {
     @DELETE("transaksi_poin")
     suspend fun deleteTransaksi(
         @Query("id") id: String
+    ): Response<Unit>
+
+    // ================= USER_VOUCHERS =================
+    @Headers(
+        "apikey: $API_KEY",
+        "Authorization: Bearer $API_KEY",
+        "Accept-Profile: mobile"
+    )
+    @GET("user_vouchers")
+    suspend fun getUserVouchers(
+        @Query("user_id") userId: String
+    ): Response<List<UserVoucherModel>>
+
+    @Headers(
+        "apikey: $API_KEY",
+        "Authorization: Bearer $API_KEY",
+        "Accept-Profile: mobile",
+        "Content-Profile: mobile",
+        "Prefer: return=minimal"
+    )
+    @POST("user_vouchers")
+    suspend fun createUserVoucher(
+        @Body voucher: Map<String, @JvmSuppressWildcards Any>
+    ): Response<Unit>
+
+    @Headers(
+        "apikey: $API_KEY",
+        "Authorization: Bearer $API_KEY",
+        "Accept-Profile: mobile",
+        "Content-Profile: mobile",
+        "Prefer: return=minimal"
+    )
+    @PATCH("user_vouchers")
+    suspend fun updateUserVoucher(
+        @Query("kode_kupon") kodeKupon: String,
+        @Body voucher: Map<String, @JvmSuppressWildcards Any>
     ): Response<Unit>
 }

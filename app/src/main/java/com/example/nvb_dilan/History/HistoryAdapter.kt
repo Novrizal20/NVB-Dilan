@@ -1,6 +1,7 @@
 package com.example.nvb_dilan.History
 
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
@@ -11,11 +12,12 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.example.nvb_dilan.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import java.util.Locale
 
 class HistoryAdapter(
-    private val historyList: List<HistoryModel>,
-    private val onEditCatatan: (HistoryModel) -> Unit,
-    private val onDeleteItem: (HistoryModel) -> Unit
+    private val historyList: List<HistoryModel>
 ) : RecyclerView.Adapter<HistoryAdapter.HistoryViewHolder>() {
 
     class HistoryViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -31,6 +33,25 @@ class HistoryAdapter(
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_history_card, parent, false)
         return HistoryViewHolder(view)
+    }
+
+    private fun generateQrCode(content: String): Bitmap? {
+        return try {
+            val writer = QRCodeWriter()
+            val bitMatrix = writer.encode(content, BarcodeFormat.QR_CODE, 512, 512)
+            val width = bitMatrix.width
+            val height = bitMatrix.height
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+            for (x in 0 until width) {
+                for (y in 0 until height) {
+                    bitmap.setPixel(x, y, if (bitMatrix.get(x, y)) Color.BLACK else Color.WHITE)
+                }
+            }
+            bitmap
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
 
     override fun onBindViewHolder(holder: HistoryViewHolder, position: Int) {
@@ -58,21 +79,52 @@ class HistoryAdapter(
             holder.tvPoin.setTextColor(ContextCompat.getColor(context, R.color.poin_keluar))
         }
 
-        // Opsi Edit Catatan / Hapus saat item diklik atau ditekan lama
+        // Ketika item diklik
         holder.itemView.setOnClickListener {
-            MaterialAlertDialogBuilder(context)
-                .setTitle("Kelola Transaksi")
-                .setMessage("Pilih tindakan untuk riwayat transaksi ini:")
-                .setPositiveButton("Edit Catatan") { dialog, _ ->
-                    onEditCatatan(item)
-                    dialog.dismiss()
+            val isVoucherRedeem = !item.isMasuk || item.nominal.contains("Voucher", ignoreCase = true) || item.judul.contains("Penukaran", ignoreCase = true)
+
+            if (isVoucherRedeem) {
+                val dialogView = LayoutInflater.from(context).inflate(R.layout.dialog_qr_voucher, null)
+                val imgQr: ImageView = dialogView.findViewById(R.id.imgVoucherQr)
+                val tvCode: TextView = dialogView.findViewById(R.id.tvVoucherCode)
+                val tvDetails: TextView = dialogView.findViewById(R.id.tvVoucherDetails)
+                val tvTitle: TextView = dialogView.findViewById(R.id.tvVoucherTitle)
+
+                tvTitle.text = item.judul
+                tvDetails.text = "Waktu: ${item.tanggal}\nStatus: ${item.nominal} (${item.poinText})"
+
+                val rawCatatan = item.catatan ?: ""
+                val codeToEncode = if (rawCatatan.contains("KK-")) {
+                    val extracted = rawCatatan.substringAfter("KK-").takeWhile { !it.isWhitespace() }
+                    "KK-$extracted"
+                } else {
+                    "VOUCHER-${item.id}"
                 }
-                .setNegativeButton("Hapus") { dialog, _ ->
-                    onDeleteItem(item)
-                    dialog.dismiss()
+
+                tvCode.text = codeToEncode
+
+                val qrBitmap = generateQrCode(codeToEncode)
+                if (qrBitmap != null) {
+                    imgQr.setImageBitmap(qrBitmap)
                 }
-                .setNeutralButton("Batal", null)
-                .show()
+
+                MaterialAlertDialogBuilder(context)
+                    .setView(dialogView)
+                    .setPositiveButton("Tutup", null)
+                    .show()
+            } else {
+                val detailPesan = "Aktivitas: ${item.judul}\n\n" +
+                        "Waktu: ${item.tanggal}\n" +
+                        "Status: ${item.nominal}\n" +
+                        "Poin: ${item.poinText}\n" +
+                        (if (!item.catatan.isNullOrEmpty()) "Catatan: ${item.catatan}" else "Catatan: -")
+
+                MaterialAlertDialogBuilder(context)
+                    .setTitle("Informasi Transaksi")
+                    .setMessage(detailPesan)
+                    .setPositiveButton("Tutup", null)
+                    .show()
+            }
         }
     }
 

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Kasir - Validasi Voucher Kopi Kenangan</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background-color: #F8F5F0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .card {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            width: 100%;
+            max-width: 420px;
+            padding: 30px;
+            text-align: center;
+        }
+        .header-title {
+            color: #2D1A12;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .header-sub {
+            color: #777;
+            font-size: 13px;
+            margin-bottom: 24px;
+        }
+        .badge-code {
+            display: inline-block;
+            background: #FAF3E8;
+            color: #7B3F00;
+            border: 2px dashed #7B3F00;
+            padding: 8px 18px;
+            border-radius: 12px;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            margin-bottom: 24px;
+        }
+        .status-box {
+            padding: 20px;
+            border-radius: 16px;
+            margin-bottom: 24px;
+        }
+        .loading {
+            background: #E3F2FD;
+            color: #1976D2;
+        }
+        .success {
+            background: #E8F5E9;
+            color: #2E7D32;
+        }
+        .already {
+            background: #FFF3E0;
+            color: #E65100;
+        }
+        .error {
+            background: #FFEBEE;
+            color: #C62828;
+        }
+        .icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            display: block;
+        }
+        .status-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .status-desc {
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .footer {
+            color: #999;
+            font-size: 11px;
+            margin-top: 10px;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border-left-color: #1976D2;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 12px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header-title">☕ POS KASIR KOPI KENANGAN</div>
+    <div class="header-sub">Verifikasi & Penukaran Voucher Real-Time</div>
+
+    <div class="badge-code" id="lblKode">MEMERIKSA...</div>
+
+    <div id="statusContainer" class="status-box loading">
+        <div class="spinner" id="spinnerIcon"></div>
+        <div class="status-title" id="statusTitle">Memindai Database...</div>
+        <div class="status-desc" id="statusDesc">Menghubungkan ke server Supabase untuk memvalidasi voucher.</div>
+    </div>
+
+    <div class="footer">Sistem Kasir Otomatis NVB-Dilan &copy; 2026</div>
+</div>
+
+<script>
+    const SUPABASE_URL = "https://rwudeonvgbhacbgenths.supabase.co";
+    const API_KEY = "sb_publishable_l8nqH-z30rG0a4gjKrGlfw_DZtC2tyb";
+
+    async function prosesVoucher() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const kode = urlParams.get('kode');
+
+        const lblKode = document.getElementById('lblKode');
+        const container = document.getElementById('statusContainer');
+        const title = document.getElementById('statusTitle');
+        const desc = document.getElementById('statusDesc');
+        const spinner = document.getElementById('spinnerIcon');
+
+        if (!kode) {
+            lblKode.innerText = "TIDAK VALID";
+            container.className = "status-box error";
+            spinner.style.display = "none";
+            title.innerText = "Kode Voucher Hilang";
+            desc.innerText = "QR Code tidak menyertakan kode voucher yang valid.";
+            return;
+        }
+
+        lblKode.innerText = kode;
+
+        try {
+            // 1. Cek status voucher saat ini di tabel mobile.user_vouchers
+            const checkUrl = `${SUPABASE_URL}/rest/v1/user_vouchers?kode_kupon=eq.${encodeURIComponent(kode)}`;
+            const checkRes = await fetch(checkUrl, {
+                method: "GET",
+                headers: {
+                    "apikey": API_KEY,
+                    "Authorization": `Bearer ${API_KEY}`,
+                    "Accept-Profile": "mobile"
+                }
+            });
+
+            const data = await checkRes.json();
+
+            if (!data || data.length === 0) {
+                container.className = "status-box error";
+                spinner.style.display = "none";
+                title.innerText = "Voucher Tidak Ditemukan!";
+                desc.innerText = `Kode ${kode} tidak terdaftar di sistem.`;
+                return;
+            }
+
+            const voucher = data[0];
+
+            if (voucher.status === "TERPAKAI") {
+                container.className = "status-box already";
+                spinner.style.display = "none";
+                title.innerHTML = "⚠️ VOUCHER SUDAH PERNAH DIGUNAKAN";
+                desc.innerHTML = `Voucher <b>${voucher.nama_voucher}</b> ini sudah ditukar sebelumnya. Tidak bisa dipakai ulang!`;
+                return;
+            }
+
+            // 2. Jika status masih AKTIF, update otomatis menjadi TERPAKAI
+            const updateUrl = `${SUPABASE_URL}/rest/v1/user_vouchers?kode_kupon=eq.${encodeURIComponent(kode)}`;
+            const updateRes = await fetch(updateUrl, {
+                method: "PATCH",
+                headers: {
+                    "apikey": API_KEY,
+                    "Authorization": `Bearer ${API_KEY}`,
+                    "Accept-Profile": "mobile",
+                    "Content-Profile": "mobile",
+                    "Content-Type": "application/json",
+                    "Prefer": "return=minimal"
+                },
+                body: JSON.stringify({ status: "TERPAKAI" })
+            });
+
+            if (updateRes.ok) {
+                container.className = "status-box success";
+                spinner.style.display = "none";
+                title.innerHTML = "🎉 VALIDASI SUKSES!";
+                desc.innerHTML = `Voucher <b>${voucher.nama_voucher}</b> berhasil digunakan.<br>Status di database otomatis menjadi <b>TERPAKAI</b>. Berikan diskon ke pelanggan!`;
+            } else {
+                throw new Error("Gagal mengupdate status database.");
+            }
+
+        } catch (err) {
+            container.className = "status-box error";
+            spinner.style.display = "none";
+            title.innerText = "Gagal Terhubung ke Server";
+            desc.innerText = err.message || "Terjadi kesalahan saat memproses data.";
+        }
+    }
+
+    window.onload = prosesVoucher;
+</script>
+
+</body>
+</html>

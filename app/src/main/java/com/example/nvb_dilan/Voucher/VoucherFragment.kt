@@ -11,22 +11,23 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.nvb_dilan.R
 import com.example.nvb_dilan.data.api.SupabaseClient
+import com.example.nvb_dilan.data.model.VoucherModel
 import com.example.nvb_dilan.databinding.FragmentVoucherBinding
+import com.example.nvb_dilan.utils.SessionManager
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 class VoucherFragment : Fragment() {
     private var _binding: FragmentVoucherBinding? = null
     private val binding get() = _binding!!
 
-    // kartu yang diizinkan oleh kategori yang sedang dipilih
-    private var kategoriTampil: List<View> = emptyList()
+    private var allVouchers: List<VoucherModel> = emptyList()
+    private var selectedCategory: String = "semua"
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -42,38 +43,29 @@ class VoucherFragment : Fragment() {
             title = getString(R.string.title_voucher)
         }
 
-        val semuaKartu = listOf(
-            binding.cardVoucher1, binding.cardVoucher2, binding.cardVoucher3,
-            binding.cardVoucher4, binding.cardVoucher5, binding.cardVoucher6
-        )
-        kategoriTampil = semuaKartu
+        binding.rvVoucherList.layoutManager = LinearLayoutManager(requireContext())
 
-        // Kategori: Semua Promo, Kopi, Kue & Roti, Paket Hemat
-        binding.pillSemuaPromo.setOnClickListener { pilihKategori(binding.pillSemuaPromo, semuaKartu) }
-        binding.pillKopi.setOnClickListener {
-            pilihKategori(binding.pillKopi, listOf(binding.cardVoucher1, binding.cardVoucher2, binding.cardVoucher3))
-        }
-        binding.pillKue.setOnClickListener {
-            pilihKategori(binding.pillKue, listOf(binding.cardVoucher4, binding.cardVoucher5))
-        }
-        binding.pillPaket.setOnClickListener {
-            pilihKategori(binding.pillPaket, listOf(binding.cardVoucher2, binding.cardVoucher3, binding.cardVoucher6))
-        }
+        // Pill Kategori Click Listeners
+        binding.pillSemuaPromo.setOnClickListener { filterCategory("semua", binding.pillSemuaPromo) }
+        binding.pillKopi.setOnClickListener { filterCategory("kopi", binding.pillKopi) }
+        binding.pillKue.setOnClickListener { filterCategory("kue", binding.pillKue) }
+        binding.pillPaket.setOnClickListener { filterCategory("spesial", binding.pillPaket) }
 
-        // Kolom cari: menyaring voucher setiap kali teks berubah
+        // Kolom pencarian
         binding.etCari.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                terapkanFilter()
+                applyFilterAndSearch()
             }
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        // Klik banner
-        val v1Action = { showDetail("Kopi Kenangan - Voucher Diskon Rp 25.000", 2500, "Berlaku untuk semua varian kopi di seluruh gerai Kopi Kenangan.") }
-        binding.cardFlash.setOnClickListener { v1Action() }
+        // Klik banner flash sale
+        binding.cardFlash.setOnClickListener {
+            showDetail("Kopi Kenangan - Voucher Diskon Rp 25.000", 2500, "Berlaku untuk semua varian kopi di seluruh gerai Kopi Kenangan.", "2026-12-12")
+        }
 
-        // Datang dari Dashboard (kartu menu kopi / kue / promo) -> kategori langsung terpilih
+        // Datang dari Dashboard
         val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
         when (sharedPref.getString("kategori_voucher", null)) {
             "kopi" -> binding.pillKopi.performClick()
@@ -82,87 +74,98 @@ class VoucherFragment : Fragment() {
         }
         sharedPref.edit().remove("kategori_voucher").apply()
 
-        // Muat daftar voucher dari Supabase untuk pelanggan
+        muatVoucherSupabase()
+    }
+
+    override fun onResume() {
+        super.onResume()
         muatVoucherSupabase()
     }
 
     private fun muatVoucherSupabase() {
         lifecycleScope.launch {
             try {
-                val response = SupabaseClient.instance.getVouchers()
-                if (response.isSuccessful && response.body() != null) {
-                    val listVouchers = response.body()!!
+                val sessionManager = SessionManager(requireContext())
+                val userId = sessionManager.getUser()?.id ?: 1L
 
-                    val kartuList = listOf(
-                        Triple(binding.cardVoucher1, binding.cardVoucher1Nama, binding.cardVoucher1Poin),
-                        Triple(binding.cardVoucher2, binding.cardVoucher2Nama, binding.cardVoucher2Poin),
-                        Triple(binding.cardVoucher3, binding.cardVoucher3Nama, binding.cardVoucher3Poin),
-                        Triple(binding.cardVoucher4, binding.cardVoucher4Nama, binding.cardVoucher4Poin),
-                        Triple(binding.cardVoucher5, binding.cardVoucher5Nama, binding.cardVoucher5Poin),
-                        Triple(binding.cardVoucher6, binding.cardVoucher6Nama, binding.cardVoucher6Poin)
-                    )
+                val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
+                val localClaimed = sharedPref.getStringSet("claimed_voucher_names", emptySet()) ?: emptySet()
 
-                    for (i in kartuList.indices) {
-                        val (card, tvNama, tvPoin) = kartuList[i]
-                        if (i < listVouchers.size) {
-                            val v = listVouchers[i]
-                            card.visibility = View.VISIBLE
-                            tvNama.text = v.nama_voucher
-                            val poinFormatted = String.format(Locale("id", "ID"), "%,d", v.poin_dibutuhkan).replace(',', '.')
-                            tvPoin.text = "★ $poinFormatted Poin"
+                val resVouchers = SupabaseClient.instance.getVouchers()
+                val resMyVouchers = SupabaseClient.instance.getUserVouchers("eq.$userId")
 
-                            val action = { showDetail(v.nama_voucher, v.poin_dibutuhkan, v.deskripsi) }
-                            card.setOnClickListener { action() }
-                        } else {
-                            card.visibility = View.GONE
-                        }
+                val claimedNames = mutableSetOf<String>()
+                claimedNames.addAll(localClaimed)
+
+                if (resMyVouchers.isSuccessful && resMyVouchers.body() != null) {
+                    for (myV in resMyVouchers.body()!!) {
+                        claimedNames.add(myV.nama_voucher.trim().lowercase())
                     }
+                }
 
-                    terapkanFilter()
+                if (resVouchers.isSuccessful && resVouchers.body() != null) {
+                    allVouchers = resVouchers.body()!!
+                    applyFilterAndSearch(claimedNames)
+                } else {
+                    tampilkanFallbackVouchers(claimedNames)
                 }
             } catch (e: Exception) {
-                // Fallback offline
+                val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
+                val localClaimed = sharedPref.getStringSet("claimed_voucher_names", emptySet()) ?: emptySet()
+                tampilkanFallbackVouchers(localClaimed)
             }
         }
     }
 
-    private fun pilihKategori(aktif: TextView, tampil: List<View>) {
-        kategoriTampil = tampil
+    private fun tampilkanFallbackVouchers(claimedNames: Set<String>) {
+        allVouchers = listOf(
+            VoucherModel(1L, "Beli 2 Gratis 1", "Kopi Kenangan", "kopi", 500, "2026-12-12", "Letss goo"),
+            VoucherModel(2L, "Diskon 20%", "Kopi Kenangan", "spesial", 1000, "2026-12-12", "Enak nyooo"),
+            VoucherModel(3L, "Gratis 1 Croissant Almond", "Kopi Kenangan", "kue", 500, "2026-12-12", "Minimal belanja rp200.000")
+        )
+        applyFilterAndSearch(claimedNames)
+    }
+
+    private fun filterCategory(category: String, pillView: TextView) {
+        selectedCategory = category
         val semuaPill = listOf(binding.pillSemuaPromo, binding.pillKopi, binding.pillKue, binding.pillPaket)
         for (pill in semuaPill) {
-            val on = pill == aktif
+            val on = pill == pillView
             pill.backgroundTintList = ColorStateList.valueOf(
                 ContextCompat.getColor(requireContext(), if (on) R.color.coffee_brown else R.color.white)
             )
             pill.setTextColor(ContextCompat.getColor(requireContext(), if (on) R.color.white else R.color.espresso))
         }
-        terapkanFilter()
+        applyFilterAndSearch()
     }
 
-    private fun terapkanFilter() {
-        val kata = binding.etCari.text.toString().trim()
-        val pasangan = listOf(
-            binding.cardVoucher1 to binding.cardVoucher1Nama,
-            binding.cardVoucher2 to binding.cardVoucher2Nama,
-            binding.cardVoucher3 to binding.cardVoucher3Nama,
-            binding.cardVoucher4 to binding.cardVoucher4Nama,
-            binding.cardVoucher5 to binding.cardVoucher5Nama,
-            binding.cardVoucher6 to binding.cardVoucher6Nama
-        )
-        var adaYangTampil = false
-        for ((kartu, nama) in pasangan) {
-            val cocok = kartu in kategoriTampil && (kata.isEmpty() || nama.text.contains(kata, ignoreCase = true))
-            kartu.visibility = if (cocok) View.VISIBLE else View.GONE
-            if (cocok) adaYangTampil = true
+    private fun applyFilterAndSearch(claimedNames: Set<String> = emptySet()) {
+        val query = binding.etCari.text.toString().trim().lowercase()
+
+        val filtered = allVouchers.filter { v ->
+            val matchCategory = selectedCategory == "semua" || (v.kategori?.lowercase() == selectedCategory)
+            val matchQuery = query.isEmpty() || (v.nama_voucher?.lowercase()?.contains(query) == true)
+            matchCategory && matchQuery
         }
-        binding.tvVoucherKosong.visibility = if (adaYangTampil) View.GONE else View.VISIBLE
+
+        binding.rvVoucherList.adapter = VoucherAdapter(filtered, claimedNames) { v ->
+            showDetail(
+                nama = v.nama_voucher ?: "Voucher Promo",
+                poin = v.poin_dibutuhkan ?: 500,
+                desc = v.deskripsi ?: "Berlaku untuk semua varian.",
+                masa = v.masa_berlaku ?: "2026-12-12"
+            )
+        }
+
+        binding.tvVoucherKosong.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private fun showDetail(nama: String, poin: Int, berlaku: String) {
+    private fun showDetail(nama: String, poin: Int, desc: String, masa: String) {
         val intent = Intent(requireContext(), DetailPromoActivity::class.java).apply {
             putExtra("EXTRA_NAMA", nama)
             putExtra("EXTRA_POIN", poin)
-            putExtra("EXTRA_BERLAKU", berlaku)
+            putExtra("EXTRA_DESC", desc)
+            putExtra("EXTRA_MASA", masa)
         }
         startActivity(intent)
     }

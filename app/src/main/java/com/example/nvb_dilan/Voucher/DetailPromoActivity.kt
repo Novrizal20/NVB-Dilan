@@ -27,8 +27,12 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.ArrayList
 import java.util.Calendar
+import java.util.Date
 import java.util.HashMap
 import java.util.Locale
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.util.Log
 
 class DetailPromoActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDetailPromoBinding
@@ -47,8 +51,9 @@ class DetailPromoActivity : AppCompatActivity() {
         setupToolbar(binding.layoutToolbar.toolbar, "Detail Promo")
 
         val namaVoucher = intent.getStringExtra("EXTRA_NAMA") ?: "Voucher Kopi Kenangan"
-        val hargaPoin = intent.getIntExtra("EXTRA_POIN", 2500)
-        val berlakuVoucher = intent.getStringExtra("EXTRA_BERLAKU") ?: "Berlaku di seluruh outlet Kopi Kenangan."
+        val hargaPoin = intent.getIntExtra("EXTRA_POIN", 500)
+        val deskripsiVoucher = intent.getStringExtra("EXTRA_DESC") ?: intent.getStringExtra("EXTRA_BERLAKU") ?: "Berlaku untuk semua varian."
+        val masaBerlaku = intent.getStringExtra("EXTRA_MASA") ?: "2026-12-12"
 
         val sessionManager = SessionManager(this)
         val userSession = sessionManager.getUser()
@@ -59,20 +64,18 @@ class DetailPromoActivity : AppCompatActivity() {
         val poinFormatted = String.format(Locale("id", "ID"), "%,d", hargaPoin).replace(',', '.')
         val saldoFormatted = String.format(Locale("id", "ID"), "%,d", saldoSaatIni).replace(',', '.')
 
-        binding.tvBannerTitle.text = namaVoucher
+        binding.tvBannerTitle.text = "Penawaran Spesial Member+"
+        binding.tvBannerSub.text = "Tukarkan poinmu dengan diskon menarik"
         binding.tvNamaVoucher.text = namaVoucher
         binding.tvBadgePoin.text = "★ $poinFormatted Poin"
-        binding.tvDeskripsiVoucher.text = berlakuVoucher
+        binding.tvDeskripsiVoucher.text = deskripsiVoucher
         binding.tvSaldoKamu.text = "$saldoFormatted Poin"
-
-        val batas = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 30) }
-        val tanggalBerlaku = SimpleDateFormat("d MMMM yyyy", Locale("id", "ID")).format(batas.time)
 
         // Modul 10: ListView menggunakan SimpleAdapter untuk Syarat & Ketentuan / Cara Penggunaan
         val rulesList = ArrayList<HashMap<String, String>>()
-        rulesList.add(hashMapOf("judul" to "Masa Berlaku", "keterangan" to "Voucher berlaku hingga $tanggalBerlaku."))
-        rulesList.add(hashMapOf("judul" to "Lokasi Penukaran", "keterangan" to berlakuVoucher))
-        rulesList.add(hashMapOf("judul" to "Ketentuan Promo", "keterangan" to "Tidak dapat diuangkan atau digabungkan dengan promo cash back lain."))
+        rulesList.add(hashMapOf("judul" to "Masa Berlaku", "keterangan" to "Voucher berlaku hingga $masaBerlaku."))
+        rulesList.add(hashMapOf("judul" to "Lokasi Penukaran", "keterangan" to "Berlaku di seluruh outlet Kopi Kenangan."))
+        rulesList.add(hashMapOf("judul" to "Ketentuan Promo", "keterangan" to deskripsiVoucher))
         rulesList.add(hashMapOf("judul" to "Batas Penggunaan", "keterangan" to "Maksimal penukaran 2 voucher per akun setiap minggunya."))
         rulesList.add(hashMapOf("judul" to "Cara Pakai di Kasir", "keterangan" to "Tunjukkan QR Code kupon pada kasir saat memesan untuk potongan otomatis."))
 
@@ -85,12 +88,24 @@ class DetailPromoActivity : AppCompatActivity() {
         )
         binding.lvSyaratKetentuan.adapter = adapter
 
+        val isExpired = isVoucherExpired(masaBerlaku)
+        if (isExpired) {
+            binding.btnKonfirmasiTukar.isEnabled = false
+            binding.btnKonfirmasiTukar.text = "Voucher Kadaluarsa"
+            binding.btnKonfirmasiTukar.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#B0BEC5"))
+        }
+
         binding.lvSyaratKetentuan.setOnItemClickListener { _, _, position, _ ->
             val item = rulesList[position]
             Toast.makeText(this, "${item["judul"]}: ${item["keterangan"]}", Toast.LENGTH_SHORT).show()
         }
 
         binding.btnKonfirmasiTukar.setOnClickListener {
+            if (isExpired) {
+                Toast.makeText(this, "Maaf, voucher ini sudah kadaluarsa!", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             val currentUser = sessionManager.getUser()
             val latestSaldo = currentUser?.saldo_poin ?: sharedPref.getInt("saldo_poin", 7450)
             val latestSaldoFormatted = String.format(Locale("id", "ID"), "%,d", latestSaldo).replace(',', '.')
@@ -109,23 +124,35 @@ class DetailPromoActivity : AppCompatActivity() {
             val sisaPoin = latestSaldo - hargaPoin
             sessionManager.updateSaldoPoin(sisaPoin)
             
-            val currentKuponCount = sharedPref.getInt("stat_kupon", 0) + 1
+            val currentVoucherCount = sharedPref.getInt("stat_voucher", 0) + 1
             val currentTransaksiCount = sharedPref.getInt("stat_transaksi", 0) + 1
+            val claimedSet = sharedPref.getStringSet("claimed_voucher_names", null) ?: emptySet()
+            val newSet = claimedSet.toMutableSet()
+            newSet.add(namaVoucher.trim().lowercase())
+
+            val kodeKupon = "KK-" + (100000..999999).random()
+
+            // Simpan rincian kupon lokal agar instan tampil di Voucher Anda
+            val voucherJson = "$namaVoucher|$kodeKupon|$hargaPoin|$masaBerlaku|AKTIF"
+            val localList = sharedPref.getStringSet("claimed_vouchers_list", emptySet()) ?: emptySet()
+            val updatedList = localList.toMutableSet()
+            updatedList.add(voucherJson)
+
             sharedPref.edit()
                 .putInt("saldo_poin", sisaPoin)
-                .putInt("stat_kupon", currentKuponCount)
+                .putInt("stat_voucher", currentVoucherCount)
                 .putInt("stat_transaksi", currentTransaksiCount)
+                .putStringSet("claimed_voucher_names", newSet)
+                .putStringSet("claimed_vouchers_list", updatedList)
                 .apply()
 
             val sisaFormatted = String.format(Locale("id", "ID"), "%,d", sisaPoin).replace(',', '.')
             binding.tvSaldoKamu.text = "$sisaFormatted Poin"
 
-            val kodeKupon = "KK-" + (100000..999999).random()
-
             // Update Supabase API & catat transaksi penukaran voucher
             lifecycleScope.launch {
                 try {
-                    val userId = currentUser?.id ?: 1L
+                    val userId = if ((currentUser?.id ?: 0L) > 0L) currentUser!!.id!! else 1L
                     SupabaseClient.instance.updateSaldoPoin("eq.$userId", mapOf("saldo_poin" to sisaPoin))
 
                     val transaksiBody = mapOf<String, Any>(
@@ -136,6 +163,27 @@ class DetailPromoActivity : AppCompatActivity() {
                         "catatan" to "Kode Kupon: $kodeKupon"
                     )
                     SupabaseClient.instance.createTransaksi(transaksiBody)
+
+                    val cleanMasaBerlaku = if (masaBerlaku.contains("-") && masaBerlaku.trim().length >= 10) {
+                        masaBerlaku.trim().take(10)
+                    } else {
+                        "2026-12-12"
+                    }
+
+                    val userVoucherBody = mapOf<String, Any>(
+                        "user_id" to userId,
+                        "nama_voucher" to namaVoucher,
+                        "kode_kupon" to kodeKupon,
+                        "poin_terpotong" to hargaPoin,
+                        "masa_berlaku" to cleanMasaBerlaku,
+                        "status" to "AKTIF"
+                    )
+                    val resUV = SupabaseClient.instance.createUserVoucher(userVoucherBody)
+                    if (!resUV.isSuccessful) {
+                        Log.e("DetailPromoActivity", "Gagal insert user_voucher (${resUV.code()}): ${resUV.errorBody()?.string()}")
+                    } else {
+                        Log.d("DetailPromoActivity", "Sukses insert user_voucher ke Supabase!")
+                    }
                 } catch (e: Exception) {
                     // Fallback
                 }
@@ -203,5 +251,17 @@ class DetailPromoActivity : AppCompatActivity() {
             .build()
 
         manager.notify(System.currentTimeMillis().toInt(), notifikasi)
+    }
+
+    private fun isVoucherExpired(masaBerlaku: String?): Boolean {
+        if (masaBerlaku.isNullOrEmpty()) return false
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val expiryDate = sdf.parse(masaBerlaku) ?: return false
+            val currentDate = Date()
+            currentDate.after(expiryDate)
+        } catch (e: Exception) {
+            false
+        }
     }
 }

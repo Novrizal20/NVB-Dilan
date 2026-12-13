@@ -21,12 +21,15 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.nvb_dilan.Home.HomeActivity
 import com.example.nvb_dilan.R
+import com.example.nvb_dilan.Voucher.MyVouchersActivity
 import com.example.nvb_dilan.data.api.SupabaseClient
 import com.example.nvb_dilan.databinding.FragmentProfilBinding
 import com.example.nvb_dilan.utils.SessionManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class ProfilFragment : Fragment() {
@@ -124,6 +127,10 @@ class ProfilFragment : Fragment() {
 
         binding.rowNotifikasi.setOnClickListener {
             startActivity(Intent(requireContext(), NotificationSettingsActivity::class.java))
+        }
+
+        binding.cardStatVoucher.setOnClickListener {
+            startActivity(Intent(requireContext(), MyVouchersActivity::class.java))
         }
 
 
@@ -275,26 +282,49 @@ class ProfilFragment : Fragment() {
             binding.tvKemajuanLabel.text = "Tingkat Tertinggi (Platinum Member)"
         }
 
-        // Muat jumlah transaksi & kupon aktif secara dinamis (Lokal + Supabase Sync)
+        // Muat jumlah transaksi & voucher aktif secara dinamis (Lokal + Supabase Sync)
         val localTransaksiCount = sharedPref.getInt("stat_transaksi", 0)
-        val localKuponCount = sharedPref.getInt("stat_kupon", 0)
+        val localVoucherCount = sharedPref.getInt("stat_voucher", 0)
         binding.tvStatTransaksi.text = localTransaksiCount.toString()
-        binding.tvStatKupon.text = localKuponCount.toString()
+        binding.tvStatVoucher.text = localVoucherCount.toString()
 
         val userId = userSession?.id ?: 1L
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val response = SupabaseClient.instance.getTransaksi("eq.$userId")
-                if (response.isSuccessful && !response.body().isNullOrEmpty()) {
-                    val list = response.body()!!
-                    val totalTransaksi = maxOf(list.size, localTransaksiCount)
-                    val kuponAktif = maxOf(list.count { it.tipe == "TUKAR_VOUCHER" }, localKuponCount)
+                // Sync transaksi
+                val resT = SupabaseClient.instance.getTransaksi("eq.$userId")
+                if (resT.isSuccessful && !resT.body().isNullOrEmpty()) {
+                    val listT = resT.body()!!
+                    val totalTransaksi = maxOf(listT.size, localTransaksiCount)
                     binding.tvStatTransaksi.text = totalTransaksi.toString()
-                    binding.tvStatKupon.text = kuponAktif.toString()
+                }
+
+                // Sync voucher aktif dari tabel user_vouchers (hanya yang status AKTIF dan belum expired)
+                val resV = SupabaseClient.instance.getUserVouchers("eq.$userId")
+                if (resV.isSuccessful && resV.body() != null) {
+                    val listV = resV.body()!!
+                    val activeVouchers = listV.count { v ->
+                        val status = v.status ?: "AKTIF"
+                        status.equals("AKTIF", ignoreCase = true) && !isVoucherExpired(v.masa_berlaku)
+                    }
+                    val finalVoucher = maxOf(activeVouchers, localVoucherCount)
+                    binding.tvStatVoucher.text = finalVoucher.toString()
                 }
             } catch (e: Exception) {
                 // Pertahankan nilai lokal jika offline
             }
+        }
+    }
+
+    private fun isVoucherExpired(masaBerlaku: String?): Boolean {
+        if (masaBerlaku.isNullOrEmpty()) return false
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val expiryDate = sdf.parse(masaBerlaku) ?: return false
+            val currentDate = Date()
+            currentDate.after(expiryDate)
+        } catch (e: Exception) {
+            false
         }
     }
 
