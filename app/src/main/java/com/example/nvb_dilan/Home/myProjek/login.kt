@@ -82,14 +82,14 @@ class login : AppCompatActivity() {
 
                 if (isLocalValid || isSupabaseValid) {
                     val baseUser = supabaseUser ?: UserModel(
-                        id = 1L,
+                        id = 2L,
                         nama_lengkap = savedName ?: username,
                         username = savedUser ?: username,
                         email = savedEmail ?: "$username@gmail.com",
                         password = password,
                         no_hp = savedPhone ?: "+62 821-4412-998",
                         saldo_poin = sharedPref.getInt("saldo_poin", 7450),
-                        level_member = "Gold Member",
+                        level_member = "Bronze Member",
                         role = "user"
                     )
 

@@ -25,10 +25,11 @@
             android:padding="20dp">
 
             <TextView
+                android:id="@+id/tvPeriode"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/outfit_bold"
-                android:text="Periode: April 2025"
+                android:text="Periode: Desember 2026"
                 android:textColor="@color/espresso"
                 android:textSize="14sp" />
 

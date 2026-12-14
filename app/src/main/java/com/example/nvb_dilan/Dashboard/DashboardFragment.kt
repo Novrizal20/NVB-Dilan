@@ -21,7 +21,6 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -38,8 +37,8 @@ class DashboardFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        (requireActivity() as AppCompatActivity).setSupportActionBar(binding.layoutToolbar.toolbar)
-        (requireActivity() as AppCompatActivity).supportActionBar?.apply {
+        (activity as? AppCompatActivity)?.setSupportActionBar(binding.layoutToolbar.toolbar)
+        (activity as? AppCompatActivity)?.supportActionBar?.apply {
             title = getString(R.string.title_dashboard)
         }
 
@@ -48,7 +47,8 @@ class DashboardFragment : Fragment() {
 
         // Kartu Gold: tombol "Eksklusif Gold" -> AlertDialog keuntungan member Gold
         binding.btnEksklusif.setOnClickListener {
-            MaterialAlertDialogBuilder(requireContext())
+            val ctx = context ?: return@setOnClickListener
+            MaterialAlertDialogBuilder(ctx)
                 .setTitle("Keuntungan Member Gold")
                 .setMessage("1. Cashback 5% untuk setiap transaksi.\n2. Promo kopi dan kue eksklusif member Gold.\n3. Poin dapat ditukar voucher di Katalog Promo.")
                 .setPositiveButton("Tutup") { dialog, _ -> dialog.dismiss() }
@@ -68,22 +68,25 @@ class DashboardFragment : Fragment() {
     }
 
     private fun updateDataDashboard() {
-        val sessionManager = SessionManager(requireContext())
+        val b = _binding ?: return
+        val ctx = context ?: return
+
+        val sessionManager = SessionManager(ctx)
         val userSession = sessionManager.getUser()
 
         // Muat foto profil dari SessionManager ke header Dashboard
         val savedPhotoUriStr = sessionManager.getProfilePhotoUri()
         if (!savedPhotoUriStr.isNullOrEmpty()) {
             try {
-                binding.imgProfile.setImageURI(Uri.parse(savedPhotoUriStr))
+                b.imgProfile.setImageURI(Uri.parse(savedPhotoUriStr))
             } catch (e: Exception) {
-                binding.imgProfile.setImageResource(R.drawable.foto_gue)
+                b.imgProfile.setImageResource(R.drawable.foto_gue)
             }
         } else {
-            binding.imgProfile.setImageResource(R.drawable.foto_gue)
+            b.imgProfile.setImageResource(R.drawable.foto_gue)
         }
 
-        val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
+        val sharedPref = ctx.getSharedPreferences("user_pref", Context.MODE_PRIVATE)
         val name = userSession?.nama_lengkap?.ifEmpty { null }
             ?: sharedPref.getString("reg_name", null)
             ?: sharedPref.getString("username", null)
@@ -91,16 +94,16 @@ class DashboardFragment : Fragment() {
 
         val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 7450)
 
-        binding.tvGreeting.text = "Hai, $name!"
+        b.tvGreeting.text = "Hai, $name!"
 
         val saldoFormatted = String.format(Locale("id", "ID"), "%,d", saldo).replace(',', '.')
-        binding.tvPoinValue.text = saldoFormatted
+        b.tvPoinValue.text = saldoFormatted
 
         val rupiah = saldo * 10
         val rupiahFormatted = String.format(Locale("id", "ID"), "%,d", rupiah).replace(',', '.')
-        binding.tvKonversiValue.text = "Rp $rupiahFormatted"
+        b.tvKonversiValue.text = "Rp $rupiahFormatted"
 
-        // Hitung Tier Level berdasarkan Poin Akumulasi Seumur Hidup (bukan saldo yang bisa berkurang saat tukar voucher)
+        // Hitung Tier Level berdasarkan Poin Akumulasi Seumur Hidup
         val localAkumulasi = sharedPref.getInt("total_poin_akumulasi", saldo)
         val poinAkumulasi = maxOf(saldo, localAkumulasi)
         updateTierUi(poinAkumulasi)
@@ -110,6 +113,8 @@ class DashboardFragment : Fragment() {
             try {
                 val userId = userSession?.id ?: 1L
                 val resUser = SupabaseClient.instance.getUserById("eq.$userId")
+                if (_binding == null || !isAdded) return@launch
+
                 if (resUser.isSuccessful && !resUser.body().isNullOrEmpty()) {
                     val latestUser = resUser.body()!!.first()
                     sessionManager.saveUser(latestUser)
@@ -118,6 +123,8 @@ class DashboardFragment : Fragment() {
                 }
 
                 val resT = SupabaseClient.instance.getTransaksi("eq.$userId")
+                if (_binding == null || !isAdded) return@launch
+
                 if (resT.isSuccessful && !resT.body().isNullOrEmpty()) {
                     val listT = resT.body()!!
                     val totalDapatDB = listT.filter { it.tipe != "TUKAR_VOUCHER" }.sumOf { it.poin }
@@ -127,6 +134,9 @@ class DashboardFragment : Fragment() {
 
                 val res = SupabaseClient.instance.getVouchers()
                 val resMyVouchers = SupabaseClient.instance.getUserVouchers("eq.$userId")
+                val safeBinding = _binding ?: return@launch
+                if (!isAdded) return@launch
+
                 val claimedNames = mutableSetOf<String>()
                 if (resMyVouchers.isSuccessful && resMyVouchers.body() != null) {
                     for (myV in resMyVouchers.body()!!) {
@@ -155,15 +165,16 @@ class DashboardFragment : Fragment() {
                     val poin = availablePromo.poin_dibutuhkan ?: 10
                     val masa = availablePromo.masa_berlaku ?: "2026-12-29"
 
-                    binding.tvPromoEmoji.text = if (isAlreadyClaimed) "✅" else "🎁"
-                    binding.tvPromoJudul.text = if (isAlreadyClaimed) "$nama (Sudah Diklaim)" else nama
-                    binding.tvPromoDesc.text = desc
+                    safeBinding.tvPromoEmoji.text = if (isAlreadyClaimed) "✅" else "🎁"
+                    safeBinding.tvPromoJudul.text = if (isAlreadyClaimed) "$nama (Sudah Diklaim)" else nama
+                    safeBinding.tvPromoDesc.text = desc
 
-                    binding.cardPromoEks.setOnClickListener {
+                    safeBinding.cardPromoEks.setOnClickListener {
+                        val clickCtx = context ?: return@setOnClickListener
                         if (isAlreadyClaimed) {
-                            Toast.makeText(requireContext(), "Voucher ini sudah diklaim! Cek di menu Voucher Anda.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(clickCtx, "Voucher ini sudah diklaim! Cek di menu Voucher Anda.", Toast.LENGTH_SHORT).show()
                         } else {
-                            val intent = Intent(requireContext(), DetailPromoActivity::class.java).apply {
+                            val intent = Intent(clickCtx, DetailPromoActivity::class.java).apply {
                                 putExtra("EXTRA_NAMA", nama)
                                 putExtra("EXTRA_POIN", poin)
                                 putExtra("EXTRA_DESC", desc)
@@ -174,6 +185,7 @@ class DashboardFragment : Fragment() {
                     }
                 }
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 // Pertahankan promo default jika offline
             }
         }
@@ -195,12 +207,12 @@ class DashboardFragment : Fragment() {
         val isSelesai = progressTantangan >= 2
 
         if (isSelesai) {
-            binding.cardTantangan.visibility = View.GONE
+            b.cardTantangan.visibility = View.GONE
         } else {
-            binding.cardTantangan.visibility = View.VISIBLE
-            binding.tvProgressValue.text = "$progressTantangan / 2 Cup"
-            binding.progressBar.progress = progressTantangan * 50
-            binding.cardTantangan.setOnClickListener { goToTab(R.id.point) }
+            b.cardTantangan.visibility = View.VISIBLE
+            b.tvProgressValue.text = "$progressTantangan / 2 Cup"
+            b.progressBar.progress = progressTantangan * 50
+            b.cardTantangan.setOnClickListener { goToTab(R.id.point) }
         }
     }
 
@@ -208,6 +220,9 @@ class DashboardFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val res = SupabaseClient.instance.getMenu()
+                val b = _binding ?: return@launch
+                if (!isAdded) return@launch
+
                 if (res.isSuccessful && !res.body().isNullOrEmpty()) {
                     val listMenu = res.body()!!
                     val listKopi = listMenu.filter { (it.kategori ?: "").lowercase() == "kopi" }
@@ -217,7 +232,7 @@ class DashboardFragment : Fragment() {
                     }
 
                     if (listKopi.isNotEmpty()) {
-                        binding.rvMenuKopi.adapter = MenuDashboardAdapter(listKopi) { item ->
+                        b.rvMenuKopi.adapter = MenuDashboardAdapter(listKopi) { item ->
                             val hargaFormatted = "Rp " + String.format(Locale("id", "ID"), "%,d", item.harga ?: 18000).replace(',', '.')
                             bukaDetailMenu(item.icon ?: "☕", item.nama_menu ?: "Kopi Kenangan", item.deskripsi ?: "", hargaFormatted, item.poin_cashback ?: 18)
                         }
@@ -226,7 +241,7 @@ class DashboardFragment : Fragment() {
                     }
 
                     if (listKue.isNotEmpty()) {
-                        binding.rvMenuKue.adapter = MenuDashboardAdapter(listKue) { item ->
+                        b.rvMenuKue.adapter = MenuDashboardAdapter(listKue) { item ->
                             val hargaFormatted = "Rp " + String.format(Locale("id", "ID"), "%,d", item.harga ?: 22000).replace(',', '.')
                             bukaDetailMenu(item.icon ?: "🍰", item.nama_menu ?: "Kue & Roti", item.deskripsi ?: "", hargaFormatted, item.poin_cashback ?: 22)
                         }
@@ -237,6 +252,8 @@ class DashboardFragment : Fragment() {
                     tampilkanDefaultMenu()
                 }
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                if (_binding == null || !isAdded) return@launch
                 tampilkanDefaultMenu()
             }
         }
@@ -248,33 +265,36 @@ class DashboardFragment : Fragment() {
     }
 
     private fun tampilkanDefaultKopi() {
+        val b = _binding ?: return
         val defaultKopi = listOf(
             MenuModel(1L, "Kopi Kenangan Mantan", "kopi", "Kopi susu gula aren", 18000, 18, "☕"),
             MenuModel(2L, "Caffe Latte", "kopi", "Espresso dan susu steamed", 24000, 24, "☕"),
             MenuModel(3L, "Cappuccino", "kopi", "Foam lembut, rasa pekat", 24000, 24, "☕"),
             MenuModel(4L, "Americano", "kopi", "Espresso dan air panas", 20000, 20, "☕")
         )
-        binding.rvMenuKopi.adapter = MenuDashboardAdapter(defaultKopi) { item ->
+        b.rvMenuKopi.adapter = MenuDashboardAdapter(defaultKopi) { item ->
             val hargaFormatted = "Rp " + String.format(Locale("id", "ID"), "%,d", item.harga ?: 18000).replace(',', '.')
             bukaDetailMenu(item.icon ?: "☕", item.nama_menu ?: "Kopi Kenangan", item.deskripsi ?: "", hargaFormatted, item.poin_cashback ?: 18)
         }
     }
 
     private fun tampilkanDefaultKue() {
+        val b = _binding ?: return
         val defaultKue = listOf(
             MenuModel(5L, "Mont Blanc", "kue", "Krim kastanye lembut", 28000, 28, "🍰"),
             MenuModel(6L, "Croissant Almond", "kue", "Renyah dengan isi almond", 22000, 22, "🥐"),
             MenuModel(7L, "Brownies Choco", "kue", "Cokelat pekat dan lembut", 18000, 18, "🍫"),
             MenuModel(8L, "Donat Gula", "kue", "Empuk, taburan gula halus", 12000, 12, "🍩")
         )
-        binding.rvMenuKue.adapter = MenuDashboardAdapter(defaultKue) { item ->
+        b.rvMenuKue.adapter = MenuDashboardAdapter(defaultKue) { item ->
             val hargaFormatted = "Rp " + String.format(Locale("id", "ID"), "%,d", item.harga ?: 22000).replace(',', '.')
             bukaDetailMenu(item.icon ?: "🍰", item.nama_menu ?: "Kue & Roti", item.deskripsi ?: "", hargaFormatted, item.poin_cashback ?: 22)
         }
     }
 
     private fun bukaDetailMenu(icon: String, nama: String, desc: String, harga: String, poin: Int) {
-        val intent = Intent(requireContext(), DetailMenuActivity::class.java).apply {
+        val ctx = context ?: return
+        val intent = Intent(ctx, DetailMenuActivity::class.java).apply {
             putExtra("EXTRA_ICON", icon)
             putExtra("EXTRA_NAMA", nama)
             putExtra("EXTRA_DESC", desc)
@@ -285,68 +305,61 @@ class DashboardFragment : Fragment() {
     }
 
     private fun updateTierUi(poinAkumulasi: Int, dbLevel: String? = null) {
-        if (_binding == null) return
-        val sessionManager = SessionManager(requireContext())
+        val b = _binding ?: return
+        val ctx = context ?: return
+
+        val sessionManager = SessionManager(ctx)
         val userSession = sessionManager.getUser()
         val rawLevel = dbLevel ?: userSession?.level_member ?: ""
 
         val tierBadgeText: String
         val cardTierText: String
         val btnTierText: String
-        val promoHeaderText: String
 
         if (rawLevel.contains("Platinum", ignoreCase = true)) {
             tierBadgeText = "PLATINUM MEMBER"
             cardTierText = "MEMBER+ PLATINUM"
             btnTierText = "Eksklusif Platinum"
-            promoHeaderText = "Promo Eksklusif Platinum"
         } else if (rawLevel.contains("Gold", ignoreCase = true)) {
             tierBadgeText = "GOLD MEMBER"
             cardTierText = "MEMBER+ GOLD"
             btnTierText = "Eksklusif Gold"
-            promoHeaderText = "Promo Eksklusif Gold"
         } else if (rawLevel.contains("Silver", ignoreCase = true)) {
             tierBadgeText = "SILVER MEMBER"
             cardTierText = "MEMBER+ SILVER"
             btnTierText = "Eksklusif Silver"
-            promoHeaderText = "Promo Eksklusif Silver"
         } else if (rawLevel.contains("Bronze", ignoreCase = true)) {
             tierBadgeText = "BRONZE MEMBER"
             cardTierText = "MEMBER+ BRONZE"
             btnTierText = "Eksklusif Bronze"
-            promoHeaderText = "Promo Eksklusif Bronze"
         } else {
             if (poinAkumulasi < 2500) {
                 tierBadgeText = "BRONZE MEMBER"
                 cardTierText = "MEMBER+ BRONZE"
                 btnTierText = "Eksklusif Bronze"
-                promoHeaderText = "Promo Eksklusif Bronze"
             } else if (poinAkumulasi < 5000) {
                 tierBadgeText = "SILVER MEMBER"
                 cardTierText = "MEMBER+ SILVER"
                 btnTierText = "Eksklusif Silver"
-                promoHeaderText = "Promo Eksklusif Silver"
             } else if (poinAkumulasi < 10000) {
                 tierBadgeText = "GOLD MEMBER"
                 cardTierText = "MEMBER+ GOLD"
                 btnTierText = "Eksklusif Gold"
-                promoHeaderText = "Promo Eksklusif Gold"
             } else {
                 tierBadgeText = "PLATINUM MEMBER"
                 cardTierText = "MEMBER+ PLATINUM"
                 btnTierText = "Eksklusif Platinum"
-                promoHeaderText = "Promo Eksklusif Platinum"
             }
         }
 
-        binding.badgeHeaderGold.text = tierBadgeText
-        binding.tvCardTier.text = cardTierText
-        binding.btnEksklusif.text = btnTierText
-        binding.tvPromoEks.text = "Promo Eksklusif"
+        b.badgeHeaderGold.text = tierBadgeText
+        b.tvCardTier.text = cardTierText
+        b.btnEksklusif.text = btnTierText
+        b.tvPromoEks.text = "Promo Eksklusif"
     }
 
     private fun goToTab(itemId: Int) {
-        requireActivity().findViewById<BottomNavigationView>(R.id.bottom_nav_view).selectedItemId = itemId
+        activity?.findViewById<BottomNavigationView>(R.id.bottom_nav_view)?.selectedItemId = itemId
     }
 
     override fun onDestroyView() {

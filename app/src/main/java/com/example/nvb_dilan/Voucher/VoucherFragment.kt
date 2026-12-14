@@ -79,14 +79,16 @@ class VoucherFragment : Fragment() {
     }
 
     private fun muatVoucherSupabase() {
-        lifecycleScope.launch {
+        val ctx = context ?: return
+        if (_binding == null || !isAdded) return
+
+        val sessionManager = SessionManager(ctx)
+        val userId = sessionManager.getUser()?.id ?: 1L
+        val sharedPref = ctx.getSharedPreferences("user_pref", Context.MODE_PRIVATE)
+        val localClaimed = sharedPref.getStringSet("claimed_voucher_names", emptySet()) ?: emptySet()
+
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val sessionManager = SessionManager(requireContext())
-                val userId = sessionManager.getUser()?.id ?: 1L
-
-                val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
-                val localClaimed = sharedPref.getStringSet("claimed_voucher_names", emptySet()) ?: emptySet()
-
                 val resVouchers = SupabaseClient.instance.getVouchers()
                 val resMyVouchers = SupabaseClient.instance.getUserVouchers("eq.$userId")
 
@@ -99,6 +101,7 @@ class VoucherFragment : Fragment() {
                     }
                 }
 
+                if (_binding == null || !isAdded) return@launch
                 currentClaimedNames = claimedNames
 
                 if (resVouchers.isSuccessful && resVouchers.body() != null) {
@@ -108,8 +111,9 @@ class VoucherFragment : Fragment() {
                     tampilkanFallbackVouchers()
                 }
             } catch (e: Exception) {
-                val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
-                val localClaimed = sharedPref.getStringSet("claimed_voucher_names", emptySet()) ?: emptySet()
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                if (_binding == null || !isAdded) return@launch
+
                 currentClaimedNames = localClaimed
                 tampilkanFallbackVouchers()
             }
@@ -117,6 +121,7 @@ class VoucherFragment : Fragment() {
     }
 
     private fun tampilkanFallbackVouchers() {
+        if (_binding == null || !isAdded) return
         allVouchers = listOf(
             VoucherModel(1L, "Beli 2 Gratis 1", "Kopi Kenangan", "kopi", 500, "2026-12-12", "Letss goo"),
             VoucherModel(2L, "Diskon 20%", "Kopi Kenangan", "spesial", 1000, "2026-12-12", "Enak nyooo"),
@@ -126,21 +131,25 @@ class VoucherFragment : Fragment() {
     }
 
     private fun filterCategory(category: String, pillView: TextView) {
+        val b = _binding ?: return
+        val ctx = context ?: return
+
         selectedCategory = category
-        val semuaPill = listOf(binding.pillSemuaPromo, binding.pillKopi, binding.pillKue, binding.pillPaket)
+        val semuaPill = listOf(b.pillSemuaPromo, b.pillKopi, b.pillKue, b.pillPaket)
         for (pill in semuaPill) {
             val on = pill == pillView
             pill.backgroundTintList = ColorStateList.valueOf(
-                ContextCompat.getColor(requireContext(), if (on) R.color.coffee_brown else R.color.white)
+                ContextCompat.getColor(ctx, if (on) R.color.coffee_brown else R.color.white)
             )
-            pill.setTextColor(ContextCompat.getColor(requireContext(), if (on) R.color.white else R.color.espresso))
+            pill.setTextColor(ContextCompat.getColor(ctx, if (on) R.color.white else R.color.espresso))
         }
 
         applyFilterAndSearch()
     }
 
     private fun applyFilterAndSearch() {
-        val query = binding.etCari.text.toString().trim().lowercase()
+        val b = _binding ?: return
+        val query = b.etCari.text.toString().trim().lowercase()
 
         val filtered = allVouchers.filter { v ->
             val cat = (v.kategori ?: "").lowercase()
@@ -155,7 +164,7 @@ class VoucherFragment : Fragment() {
             matchCategory && matchQuery
         }
 
-        binding.rvVoucherList.adapter = VoucherAdapter(filtered, currentClaimedNames) { v ->
+        b.rvVoucherList.adapter = VoucherAdapter(filtered, currentClaimedNames) { v ->
             showDetail(
                 nama = v.nama_voucher ?: "Voucher Promo",
                 poin = v.poin_dibutuhkan ?: 500,
@@ -164,11 +173,12 @@ class VoucherFragment : Fragment() {
             )
         }
 
-        binding.tvVoucherKosong.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        b.tvVoucherKosong.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun showDetail(nama: String, poin: Int, desc: String, masa: String) {
-        val intent = Intent(requireContext(), DetailPromoActivity::class.java).apply {
+        val ctx = context ?: return
+        val intent = Intent(ctx, DetailPromoActivity::class.java).apply {
             putExtra("EXTRA_NAMA", nama)
             putExtra("EXTRA_POIN", poin)
             putExtra("EXTRA_DESC", desc)

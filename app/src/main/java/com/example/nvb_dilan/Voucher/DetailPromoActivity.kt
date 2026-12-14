@@ -152,7 +152,7 @@ class DetailPromoActivity : AppCompatActivity() {
             // Update Supabase API & catat transaksi penukaran voucher
             lifecycleScope.launch {
                 try {
-                    val userId = if ((currentUser?.id ?: 0L) > 0L) currentUser!!.id!! else 1L
+                    val userId = if ((currentUser?.id ?: 0L) > 0L) currentUser!!.id!! else 2L
                     SupabaseClient.instance.updateSaldoPoin("eq.$userId", mapOf("saldo_poin" to sisaPoin))
 
                     val transaksiBody = mapOf<String, Any>(

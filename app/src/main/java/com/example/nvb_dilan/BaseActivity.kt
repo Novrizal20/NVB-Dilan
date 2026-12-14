@@ -17,7 +17,8 @@ import com.example.nvb_dilan.Voucher.VoucherFragment
 import com.example.nvb_dilan.databinding.ActivityBaseBinding
 
 class BaseActivity : AppCompatActivity() {
-    private lateinit var binding : ActivityBaseBinding
+    private lateinit var binding: ActivityBaseBinding
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityBaseBinding.inflate(layoutInflater)
@@ -27,6 +28,7 @@ class BaseActivity : AppCompatActivity() {
             v.setPadding(systemBars.left, 0, systemBars.right, 0)
             insets
         }
+
         // BaseActivity hanya untuk member: kalau belum login, kembali ke halaman awal
         val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
         if (!sharedPref.getBoolean("isLogin", false)) {
@@ -34,6 +36,7 @@ class BaseActivity : AppCompatActivity() {
             finish()
             return
         }
+
         /** FragmentDashboard sebagai fragment default (hanya saat Activity pertama kali dibuat) */
         if (savedInstanceState == null) {
             replaceFragment(DashboardFragment())
@@ -64,22 +67,31 @@ class BaseActivity : AppCompatActivity() {
                 else -> false
             }
         }
+
+        // Tahan klik berulang pada tab yang sedang aktif agar Fragment tidak di-reload terus-menerus
+        binding.bottomNavView.setOnItemReselectedListener {
+            if (it.itemId == R.id.point && supportFragmentManager.backStackEntryCount > 0) {
+                replaceFragment(PointFragment())
+            }
+        }
     }
 
     private fun replaceFragment(fragment: Fragment) {
-        // kosongkan back stack (mis. dari HistoryFragment) supaya Back tetap langsung keluar aplikasi
-        supportFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        if (isFinishing || isDestroyed) return
+        if (supportFragmentManager.backStackEntryCount > 0) {
+            supportFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        }
         supportFragmentManager.beginTransaction()
             .replace(binding.fragmentContainer.id, fragment)
-            //.addToBackStack(null) -> ini kita nonaktifkan agar saat back langsung keluar aplikasi
-            .commit()
+            .commitAllowingStateLoss()
     }
 
     /** HistoryFragment bukan tab bottom navigation: dibuka dari tombol di PointFragment, Back kembali ke sana. */
     fun showHistory() {
+        if (isFinishing || isDestroyed) return
         supportFragmentManager.beginTransaction()
             .replace(binding.fragmentContainer.id, HistoryFragment())
             .addToBackStack(null)
-            .commit()
+            .commitAllowingStateLoss()
     }
 }

@@ -8,5 +8,6 @@ data class HistoryModel(
     val nominal: String,
     val poinText: String,
     val isMasuk: Boolean,
-    var catatan: String? = null
+    var catatan: String? = null,
+    val nominalRupiah: Int = 0
 )

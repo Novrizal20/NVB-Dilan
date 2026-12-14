@@ -114,7 +114,7 @@ class DetailMenuActivity : AppCompatActivity() {
             // Simpan transaksi baru & update saldo di Supabase REST API (CREATE)
             lifecycleScope.launch {
                 try {
-                    val userId = if ((user?.id ?: 0L) > 0L) user!!.id!! else 1L
+                    val userId = if ((user?.id ?: 0L) > 0L) user!!.id!! else 2L
                     SupabaseClient.instance.updateSaldoPoin("eq.$userId", mapOf("saldo_poin" to saldoBaru))
 
                     val transaksiBody = mapOf<String, Any>(
