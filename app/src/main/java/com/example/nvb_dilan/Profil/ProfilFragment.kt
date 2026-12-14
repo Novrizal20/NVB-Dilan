@@ -26,7 +26,6 @@ import com.example.nvb_dilan.data.api.SupabaseClient
 import com.example.nvb_dilan.databinding.FragmentProfilBinding
 import com.example.nvb_dilan.utils.SessionManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -133,8 +132,6 @@ class ProfilFragment : Fragment() {
             startActivity(Intent(requireContext(), MyVouchersActivity::class.java))
         }
 
-
-
         binding.rowSandi.setOnClickListener {
             startActivity(Intent(requireContext(), ChangePasswordActivity::class.java))
         }
@@ -148,14 +145,34 @@ class ProfilFragment : Fragment() {
             startActivity(Intent(requireContext(), PrivacyPolicyActivity::class.java))
         }
 
-        // Tombol keluar: hapus sesi di SessionManager dan user_pref
+        // Tombol keluar: bersihkan sesi di SessionManager & sisa cache akun di user_pref
         binding.btnKeluar.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Keluar akun?")
                 .setMessage("Kamu akan keluar dari Member+ Hub dan harus login lagi.")
                 .setPositiveButton("Keluar") { _, _ ->
-                    SessionManager(requireContext()).logout()
-                    sharedPref.edit().remove("isLogin").remove("username").apply()
+                    val sessionManager = SessionManager(requireContext())
+                    val activeId = sessionManager.getUser()?.id
+
+                    sessionManager.saveProfilePhotoUri("")
+                    sessionManager.logout()
+
+                    if (activeId != null && activeId > 0L) {
+                        // Akun online Supabase: bersihkan seluruh user_pref karena data tersimpan di server
+                        sharedPref.edit().clear().apply()
+                    } else {
+                        // Akun offline/lokal: pertahankan kredensial lokal, bersihkan status login & cache sesi
+                        sharedPref.edit()
+                            .remove("isLogin")
+                            .remove("username")
+                            .remove("password")
+                            .remove("claimed_voucher_names")
+                            .remove("claimed_vouchers_list")
+                            .remove("stat_voucher")
+                            .remove("stat_transaksi")
+                            .remove("total_poin_akumulasi")
+                            .apply()
+                    }
 
                     val intent = Intent(requireContext(), HomeActivity::class.java)
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -195,22 +212,24 @@ class ProfilFragment : Fragment() {
     }
 
     private fun updateDataProfil() {
-        val sessionManager = SessionManager(requireContext())
+        val ctx = context ?: return
+        if (_binding == null || !isAdded) return
+
+        val sessionManager = SessionManager(ctx)
         val userSession = sessionManager.getUser()
+        val sharedPref = ctx.getSharedPreferences("user_pref", Context.MODE_PRIVATE)
 
-        val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
-
-        val name = sharedPref.getString("reg_name", null)?.ifEmpty { null }
-            ?: userSession?.nama_lengkap?.ifEmpty { null }
+        val name = userSession?.nama_lengkap?.ifEmpty { null }
+            ?: sharedPref.getString("reg_name", null)?.ifEmpty { null }
             ?: sharedPref.getString("username", null)
             ?: "Novrizal"
 
-        val email = sharedPref.getString("reg_email", null)?.ifEmpty { null }
-            ?: userSession?.email?.ifEmpty { null }
+        val email = userSession?.email?.ifEmpty { null }
+            ?: sharedPref.getString("reg_email", null)?.ifEmpty { null }
             ?: "$name@gmail.com"
 
-        val phone = sharedPref.getString("reg_phone", null)?.ifEmpty { null }
-            ?: userSession?.no_hp?.ifEmpty { null }
+        val phone = userSession?.no_hp?.ifEmpty { null }
+            ?: sharedPref.getString("reg_phone", null)?.ifEmpty { null }
             ?: "+62 821-4412-998"
 
         binding.tvNamaProfil.text = name
@@ -232,18 +251,24 @@ class ProfilFragment : Fragment() {
         val saldoFormatted = String.format(Locale("id", "ID"), "%,d", currentSaldo).replace(',', '.')
         binding.tvStatPoin.text = saldoFormatted
 
-        // Hitung Tier Level berdasarkan Poin Akumulasi Seumur Hidup (bukan saldo yang bisa berkurang saat tukar voucher)
-        val localAkumulasi = sharedPref.getInt("total_poin_akumulasi", currentSaldo)
+        val rawUserId = userSession?.id
+        val userId = if (rawUserId != null && rawUserId > 0L) rawUserId else null
+        val userKeySuffix = userId?.toString() ?: "0"
+
+        // Hitung Tier Level berdasarkan Poin Akumulasi Seumur Hidup per akun
+        val localAkumulasi = sharedPref.getInt("total_poin_akumulasi_$userKeySuffix", currentSaldo)
         val poinAkumulasi = maxOf(currentSaldo, localAkumulasi)
         updateTierUi(poinAkumulasi)
 
-        // Muat jumlah transaksi & voucher aktif secara dinamis (Lokal + Supabase Sync)
-        val localTransaksiCount = sharedPref.getInt("stat_transaksi", 0)
-        val localVoucherCount = sharedPref.getInt("stat_voucher", 0)
+        // Muat jumlah transaksi & voucher aktif per akun
+        val localTransaksiCount = sharedPref.getInt("stat_transaksi_$userKeySuffix", 0)
+        val localVoucherCount = sharedPref.getInt("stat_voucher_$userKeySuffix", 0)
         binding.tvStatTransaksi.text = localTransaksiCount.toString()
         binding.tvStatVoucher.text = localVoucherCount.toString()
 
-        val userId = userSession?.id ?: 1L
+        // Sinkronisasi Supabase hanya jika userId database valid (mencegah penarikan data user ID 1)
+        if (userId == null) return
+
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 // Sync data user terbaru dari Supabase (level_member & saldo_poin)
@@ -252,14 +277,19 @@ class ProfilFragment : Fragment() {
                     val latestUser = resUser.body()!!.first()
                     sessionManager.saveUser(latestUser)
                     sessionManager.updateSaldoPoin(latestUser.saldo_poin)
-                    updateTierUi(latestUser.saldo_poin, latestUser.level_member)
+
+                    if (_binding == null || !isAdded) return@launch
+                    val updatedSaldoFormatted = String.format(Locale("id", "ID"), "%,d", latestUser.saldo_poin).replace(',', '.')
+                    binding.tvStatPoin.text = updatedSaldoFormatted
+                    updateTierUi(maxOf(latestUser.saldo_poin, poinAkumulasi), latestUser.level_member)
                 }
 
-                // Sync transaksi & akumulasi poin seumur hidup dari Supabase
+                // Sync transaksi dari Supabase
                 val resT = SupabaseClient.instance.getTransaksi("eq.$userId")
                 if (resT.isSuccessful && !resT.body().isNullOrEmpty()) {
                     val listT = resT.body()!!
                     val totalTransaksi = maxOf(listT.size, localTransaksiCount)
+                    if (_binding == null || !isAdded) return@launch
                     binding.tvStatTransaksi.text = totalTransaksi.toString()
                 }
 
@@ -272,17 +302,20 @@ class ProfilFragment : Fragment() {
                         status.equals("AKTIF", ignoreCase = true) && !isVoucherExpired(v.masa_berlaku)
                     }
                     val finalVoucher = maxOf(activeVouchers, localVoucherCount)
+                    if (_binding == null || !isAdded) return@launch
                     binding.tvStatVoucher.text = finalVoucher.toString()
                 }
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 // Pertahankan nilai lokal jika offline
             }
         }
     }
 
     private fun updateTierUi(poinAkumulasi: Int, dbLevel: String? = null) {
-        if (_binding == null) return
-        val sessionManager = SessionManager(requireContext())
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val sessionManager = SessionManager(ctx)
         val userSession = sessionManager.getUser()
         val rawLevel = dbLevel ?: userSession?.level_member ?: ""
 
@@ -340,22 +373,22 @@ class ProfilFragment : Fragment() {
             }
         }
 
-        binding.tvTingkatJudul.text = "Tingkat Eksklusif Level $levelNum dari 4"
-        binding.tvTingkatNama.text = tierName
-        binding.tvBadgeSejak.text = tierName.uppercase()
+        b.tvTingkatJudul.text = "Tingkat Eksklusif Level $levelNum dari 4"
+        b.tvTingkatNama.text = tierName
+        b.tvBadgeSejak.text = tierName.uppercase()
 
-        binding.progressKemajuan.max = threshold
-        binding.progressKemajuan.progress = poinAkumulasi.coerceAtMost(threshold)
+        b.progressKemajuan.max = threshold
+        b.progressKemajuan.progress = poinAkumulasi.coerceAtMost(threshold)
 
         val akumulasiFormatted = String.format(Locale("id", "ID"), "%,d", poinAkumulasi).replace(',', '.')
-        binding.tvKemajuanNilai.text = "$akumulasiFormatted / ${String.format(Locale("id", "ID"), "%,d", threshold).replace(',', '.')} Poin"
+        b.tvKemajuanNilai.text = "$akumulasiFormatted / ${String.format(Locale("id", "ID"), "%,d", threshold).replace(',', '.')} Poin"
 
         val sisa = (threshold - poinAkumulasi).coerceAtLeast(0)
         val sisaFormatted = String.format(Locale("id", "ID"), "%,d", sisa).replace(',', '.')
         if (levelNum < 4) {
-            binding.tvKemajuanLabel.text = "Menuju $nextName ($sisaFormatted Poin lagi)"
+            b.tvKemajuanLabel.text = "Menuju $nextName ($sisaFormatted Poin lagi)"
         } else {
-            binding.tvKemajuanLabel.text = "Tingkat Tertinggi (Platinum Member)"
+            b.tvKemajuanLabel.text = "Tingkat Tertinggi (Platinum Member)"
         }
     }
 

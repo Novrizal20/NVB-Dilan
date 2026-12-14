@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.nvb_dilan.data.api.SupabaseClient
 import com.example.nvb_dilan.databinding.ActivityOtpBinding
+import com.example.nvb_dilan.utils.SessionManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
@@ -74,15 +75,20 @@ class otp : AppCompatActivity() {
             if (inputOtp.isNotEmpty() && inputOtp == kodeTerkirim) {
                 val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
                 with(sharedPref.edit()) {
+                    clear()
                     putString("reg_name", name)
                     putString("reg_phone", phone)
                     putString("reg_email", email)
                     putString("reg_username", username)
                     putString("reg_password", password)
+                    putInt("saldo_poin", 500)
                     apply()
                 }
 
-                // Simpan pendaftaran user ke Supabase REST API
+                val sessionManager = SessionManager(this)
+                sessionManager.saveProfilePhotoUri("")
+
+                // Level awal user baru wajib Bronze Member (poin awal 500 < 2.500)
                 val userBody = mapOf<String, Any>(
                     "nama_lengkap" to name,
                     "username" to username,
@@ -90,27 +96,37 @@ class otp : AppCompatActivity() {
                     "password" to password,
                     "no_hp" to phone,
                     "saldo_poin" to 500,
-                    "level_member" to "Gold Member",
+                    "level_member" to "Bronze Member",
                     "role" to "user"
                 )
+
+                binding.btnVerifyOtp.isEnabled = false
 
                 lifecycleScope.launch {
                     try {
                         val response = SupabaseClient.instance.registerUser(userBody)
                         if (response.isSuccessful) {
-                            Toast.makeText(this@otp, "Registrasi Supabase Berhasil!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@otp, "Registrasi ke Database Berhasil!", Toast.LENGTH_SHORT).show()
+                            pindahKeLogin()
                         } else {
-                            Toast.makeText(this@otp, "Registrasi Lokal Berhasil (Supabase Code: ${response.code()})", Toast.LENGTH_SHORT).show()
+                            binding.btnVerifyOtp.isEnabled = true
+                            val errorDetail = response.errorBody()?.string() ?: "Tidak ada detail error"
+                            MaterialAlertDialogBuilder(this@otp)
+                                .setTitle("Gagal Simpan ke Database (${response.code()})")
+                                .setMessage("Detail Supabase:\n$errorDetail")
+                                .setPositiveButton("Perbaiki", null)
+                                .setNegativeButton("Lanjut Lokal") { _, _ -> pindahKeLogin() }
+                                .show()
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(this@otp, "Registrasi Lokal Berhasil", Toast.LENGTH_SHORT).show()
+                        binding.btnVerifyOtp.isEnabled = true
+                        MaterialAlertDialogBuilder(this@otp)
+                            .setTitle("Koneksi Database Gagal")
+                            .setMessage("Pastikan HP terhubung ke internet.\n\nError: ${e.localizedMessage ?: e.message}")
+                            .setPositiveButton("Coba Lagi", null)
+                            .setNegativeButton("Lanjut Lokal") { _, _ -> pindahKeLogin() }
+                            .show()
                     }
-
-                    val intent = Intent(this@otp, login::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    }
-                    startActivity(intent)
-                    finish()
                 }
             } else {
                 MaterialAlertDialogBuilder(this)
@@ -120,6 +136,14 @@ class otp : AppCompatActivity() {
                     .show()
             }
         }
+    }
+
+    private fun pindahKeLogin() {
+        val intent = Intent(this@otp, login::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        startActivity(intent)
+        finish()
     }
 
     private fun generateDanTampilkanKode(): String {
@@ -145,12 +169,12 @@ class otp : AppCompatActivity() {
                 .setTitle("SMS Real Gagal Terkirim")
                 .setMessage(
                     "Pesan SMS tidak dapat terkirim ke jaringan seluler.\n\n" +
-                    "Penyebab utama:\n" +
-                    "1. Menggunakan Emulator Android (tidak ada SIM asli / sinyal).\n" +
-                    "2. Perangkat tidak memiliki Kartu SIM aktif atau tidak ada pulsa SMS.\n" +
-                    "3. Format nomor HP bukan nomor seluler valid.\n\n" +
-                    "Detail Error: ${e.localizedMessage ?: e.message}\n\n" +
-                    "Kode OTP Anda untuk testing: $kode"
+                            "Penyebab utama:\n" +
+                            "1. Menggunakan Emulator Android (tidak ada SIM asli / sinyal).\n" +
+                            "2. Perangkat tidak memiliki Kartu SIM aktif atau tidak ada pulsa SMS.\n" +
+                            "3. Format nomor HP bukan nomor seluler valid.\n\n" +
+                            "Detail Error: ${e.localizedMessage ?: e.message}\n\n" +
+                            "Kode OTP Anda untuk testing: $kode"
                 )
                 .setPositiveButton("OK", null)
                 .show()

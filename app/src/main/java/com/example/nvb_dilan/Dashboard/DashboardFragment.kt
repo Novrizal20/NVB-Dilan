@@ -92,7 +92,7 @@ class DashboardFragment : Fragment() {
             ?: sharedPref.getString("username", null)
             ?: "Novrizal"
 
-        val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 7450)
+        val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 0)
 
         b.tvGreeting.text = "Hai, $name!"
 
@@ -111,40 +111,49 @@ class DashboardFragment : Fragment() {
         // Muat Promo & User Data terbaru dari Supabase
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val userId = userSession?.id ?: 1L
-                val resUser = SupabaseClient.instance.getUserById("eq.$userId")
-                if (_binding == null || !isAdded) return@launch
+                val userId = userSession?.id
+                if (userId != null) {
+                    val resUser = SupabaseClient.instance.getUserById("eq.$userId")
+                    if (_binding == null || !isAdded) return@launch
 
-                if (resUser.isSuccessful && !resUser.body().isNullOrEmpty()) {
-                    val latestUser = resUser.body()!!.first()
-                    sessionManager.saveUser(latestUser)
-                    sessionManager.updateSaldoPoin(latestUser.saldo_poin)
-                    updateTierUi(latestUser.saldo_poin, latestUser.level_member)
-                }
+                    if (resUser.isSuccessful && !resUser.body().isNullOrEmpty()) {
+                        val latestUser = resUser.body()!!.first()
+                        sessionManager.saveUser(latestUser)
+                        sessionManager.updateSaldoPoin(latestUser.saldo_poin)
+                        updateTierUi(latestUser.saldo_poin, latestUser.level_member)
+                    }
 
-                val resT = SupabaseClient.instance.getTransaksi("eq.$userId")
-                if (_binding == null || !isAdded) return@launch
+                    val resT = SupabaseClient.instance.getTransaksi("eq.$userId")
+                    if (_binding == null || !isAdded) return@launch
 
-                if (resT.isSuccessful && !resT.body().isNullOrEmpty()) {
-                    val listT = resT.body()!!
-                    val totalDapatDB = listT.filter { it.tipe != "TUKAR_VOUCHER" }.sumOf { it.poin }
-                    val finalAkumulasi = maxOf(poinAkumulasi, totalDapatDB)
-                    updateTierUi(finalAkumulasi, userSession?.level_member)
+                    if (resT.isSuccessful && !resT.body().isNullOrEmpty()) {
+                        val listT = resT.body()!!
+                        val totalDapatDB = listT.filter { it.tipe != "TUKAR_VOUCHER" }.sumOf { it.poin }
+                        val finalAkumulasi = maxOf(poinAkumulasi, totalDapatDB)
+                        updateTierUi(finalAkumulasi, userSession.level_member)
+                    }
                 }
 
                 val res = SupabaseClient.instance.getVouchers()
-                val resMyVouchers = SupabaseClient.instance.getUserVouchers("eq.$userId")
+                val claimedNames = mutableSetOf<String>()
+
+                if (userId != null) {
+                    val resMyVouchers = SupabaseClient.instance.getUserVouchers("eq.$userId")
+                    if (_binding == null || !isAdded) return@launch
+
+                    if (resMyVouchers.isSuccessful && resMyVouchers.body() != null) {
+                        for (myV in resMyVouchers.body()!!) {
+                            claimedNames.add(myV.nama_voucher.trim().lowercase())
+                        }
+                    }
+
+                    val keyClaimed = "claimed_voucher_names_$userId"
+                    val localClaimed = sharedPref.getStringSet(keyClaimed, emptySet()) ?: emptySet()
+                    claimedNames.addAll(localClaimed)
+                }
+
                 val safeBinding = _binding ?: return@launch
                 if (!isAdded) return@launch
-
-                val claimedNames = mutableSetOf<String>()
-                if (resMyVouchers.isSuccessful && resMyVouchers.body() != null) {
-                    for (myV in resMyVouchers.body()!!) {
-                        claimedNames.add(myV.nama_voucher.trim().lowercase())
-                    }
-                }
-                val localClaimed = sharedPref.getStringSet("claimed_voucher_names", emptySet()) ?: emptySet()
-                claimedNames.addAll(localClaimed)
 
                 if (res.isSuccessful && !res.body().isNullOrEmpty()) {
                     val list = res.body()!!
@@ -186,7 +195,6 @@ class DashboardFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-                // Pertahankan promo default jika offline
             }
         }
 

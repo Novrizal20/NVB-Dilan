@@ -20,7 +20,6 @@ import com.example.nvb_dilan.data.api.SupabaseClient
 import com.example.nvb_dilan.databinding.FragmentPointBinding
 import com.example.nvb_dilan.utils.SessionManager
 import kotlinx.coroutines.launch
-import java.util.Calendar
 import java.util.Locale
 
 class PointFragment : Fragment() {
@@ -83,8 +82,8 @@ class PointFragment : Fragment() {
             2 -> allHistoryList.filter { !it.isMasuk }
             else -> allHistoryList
         }
-        binding.rvPointHistory.adapter = HistoryAdapter(filtered)
-        binding.tvPointKosong.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        b.rvPointHistory.adapter = HistoryAdapter(filtered)
+        b.tvPointKosong.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun muatDataPoinDanRiwayat() {
@@ -93,7 +92,14 @@ class PointFragment : Fragment() {
 
         val sessionManager = SessionManager(ctx)
         val user = sessionManager.getUser()
-        val userId = if ((user?.id ?: 0L) > 0L) user!!.id!! else 2L
+        val userId = user?.id
+
+        // Jika belum ada userId database yang valid, kosongkan riwayat agar tidak membaca milik akun lain
+        if (userId == null || userId <= 0L) {
+            allHistoryList = emptyList()
+            filterListByTab()
+            return
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -169,15 +175,6 @@ class PointFragment : Fragment() {
         }
     }
 
-    private fun tampilkanDefaultDemo() {
-        allHistoryList = listOf(
-            HistoryModel(3L, 1L, "Kopi Kenangan - Kelapa Gading", "12 Apr 2025", "Pesanan Selesai", "+450 Poin", true, "Pembelian 3x Kopi & Roti"),
-            HistoryModel(2L, 1L, "Penukaran Voucher Kopi Diskon Rp 25.000", "14 Apr 2025", "Voucher Redeem", "-2.500 Poin", false, "Kode Kupon: KK-981245"),
-            HistoryModel(1L, 1L, "Kopi Kenangan - Grand Indonesia", "Kemarin, 14:20", "Pesanan Selesai", "+150 Poin", true, "Pembelian 2x Kopi Mantan")
-        ).sortedByDescending { it.id }
-        filterListByTab()
-    }
-
     private fun updateDataPoin() {
         val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
         val sessionManager = SessionManager(requireContext())
@@ -187,7 +184,7 @@ class PointFragment : Fragment() {
             ?: sharedPref.getString("username", null)
             ?: "NOVRIZAL"
 
-        val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 7450)
+        val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 0)
 
         binding.tvHeaderNama.text = "${name.uppercase(Locale.ROOT)} · MEMBER+"
 

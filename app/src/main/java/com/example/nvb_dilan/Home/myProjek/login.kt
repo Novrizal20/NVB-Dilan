@@ -59,7 +59,7 @@ class login : AppCompatActivity() {
             val savedEmail = sharedPref.getString("reg_email", null)
             val savedPhone = sharedPref.getString("reg_phone", null)
 
-            // Validasi ketat: Wajib sesuai dengan data registrasi lokal (Register & OTP)
+            // Validasi ketat: Wajib sesuai dengan data registrasi lokal (Register & OTP) atau Supabase
             val isLocalValid = !savedUser.isNullOrEmpty() && !savedPass.isNullOrEmpty() &&
                     username.equals(savedUser, ignoreCase = true) && password == savedPass
 
@@ -81,27 +81,43 @@ class login : AppCompatActivity() {
                 }
 
                 if (isLocalValid || isSupabaseValid) {
+                    // Gunakan id = null jika offline/lokal agar tidak menarik data milik user ID 2 di Supabase
                     val baseUser = supabaseUser ?: UserModel(
-                        id = 2L,
+                        id = null,
                         nama_lengkap = savedName ?: username,
                         username = savedUser ?: username,
                         email = savedEmail ?: "$username@gmail.com",
                         password = password,
                         no_hp = savedPhone ?: "+62 821-4412-998",
-                        saldo_poin = sharedPref.getInt("saldo_poin", 7450),
+                        saldo_poin = sharedPref.getInt("saldo_poin", 500),
                         level_member = "Bronze Member",
                         role = "user"
                     )
 
-                    // Pastikan password yang digunakan saat login tersimpan secara presisi
                     val activeUser = baseUser.copy(password = password)
+
+                    // Jika berganti akun berbeda dari sesi sebelumnya, bersihkan sisa cache & foto profil lama
+                    val prevUsername = sessionManager.getUser()?.username ?: sharedPref.getString("username", null)
+                    val isDifferentUser = !prevUsername.isNullOrEmpty() &&
+                            !prevUsername.equals(activeUser.username, ignoreCase = true)
+
+                    if (isDifferentUser) {
+                        sharedPref.edit().clear().apply()
+                        sessionManager.saveProfilePhotoUri("")
+                    }
 
                     sessionManager.saveUser(activeUser)
 
                     sharedPref.edit()
+                        // Hapus key global lama agar tidak tercampur antar-akun
+                        .remove("claimed_voucher_names")
+                        .remove("claimed_vouchers_list")
+                        .remove("stat_voucher")
+                        .remove("stat_transaksi")
                         .putBoolean("isLogin", true)
                         .putString("username", activeUser.username)
                         .putString("password", password)
+                        .putString("reg_username", activeUser.username)
                         .putString("reg_password", password)
                         .putString("reg_name", activeUser.nama_lengkap)
                         .putString("reg_email", activeUser.email)

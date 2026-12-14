@@ -3,13 +3,10 @@ package com.example.nvb_dilan.Voucher
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -19,7 +16,6 @@ import com.example.nvb_dilan.data.model.UserVoucherModel
 import com.example.nvb_dilan.databinding.ActivityMyVouchersBinding
 import com.example.nvb_dilan.setupToolbar
 import com.example.nvb_dilan.utils.SessionManager
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
@@ -43,7 +39,16 @@ class MyVouchersActivity : AppCompatActivity() {
         muatVoucherAktif()
     }
 
+    override fun onResume() {
+        super.onResume()
+        muatVoucherAktif()
+    }
+
     private fun showVoucherList(list: List<UserVoucherModel>) {
+        if (list.isEmpty()) {
+            showEmptyState()
+            return
+        }
         binding.rvMyVouchers.visibility = View.VISIBLE
         binding.tvEmptyVouchers.visibility = View.GONE
         binding.rvMyVouchers.adapter = MyVoucherAdapter(list) { voucher ->
@@ -51,60 +56,95 @@ class MyVouchersActivity : AppCompatActivity() {
         }
     }
 
+    private fun showEmptyState() {
+        binding.rvMyVouchers.visibility = View.GONE
+        binding.tvEmptyVouchers.visibility = View.VISIBLE
+    }
+
     private fun muatVoucherAktif() {
         val sessionManager = SessionManager(this)
         val user = sessionManager.getUser()
-        val userId = user?.id ?: 1L
+        val rawUserId = user?.id
+        val validUserId = if (rawUserId != null && rawUserId > 0L) rawUserId else null
+        val localUserIdKey = validUserId ?: 0L
+
+        val localVouchers = ambilVoucherLokal(localUserIdKey)
+
+        // Jika akun lokal tanpa ID Supabase, tampilkan hanya voucher lokal milik akun tersebut (kosong jika belum menukar)
+        if (validUserId == null) {
+            showVoucherList(urutkanVoucher(localVouchers))
+            return
+        }
 
         lifecycleScope.launch {
             try {
-                val response = SupabaseClient.instance.getUserVouchers("eq.$userId")
-                if (response.isSuccessful && !response.body().isNullOrEmpty()) {
-                    val allVouchers = response.body()!!
-                    // 1. Tunjukkan QR (Aktif & Belum Terpakai), 2. Sudah Diklaim (Terpakai), 3. Kadaluarsa
-                    val sortedList = allVouchers.sortedBy { v ->
-                        val isUsed = (v.status ?: "").equals("TERPAKAI", ignoreCase = true)
-                        val isExpired = isVoucherExpired(v.masa_berlaku)
-                        when {
-                            !isUsed && !isExpired -> 0
-                            isUsed -> 1
-                            else -> 2
-                        }
-                    }
+                val response = SupabaseClient.instance.getUserVouchers("eq.$validUserId")
+                val combinedList = mutableListOf<UserVoucherModel>()
 
-                    showVoucherList(sortedList)
-                    return@launch
+                if (response.isSuccessful && response.body() != null) {
+                    combinedList.addAll(response.body()!!)
                 }
 
-                // Fallback jika kosong/offline
-                tampilkanFallbackVouchers()
+                // Gabungkan voucher lokal yang belum tersinkron ke server (berdasarkan kode_kupon)
+                for (localV in localVouchers) {
+                    val sudahAda = combinedList.any {
+                        it.kode_kupon.equals(localV.kode_kupon, ignoreCase = true)
+                    }
+                    if (!sudahAda) {
+                        combinedList.add(localV)
+                    }
+                }
+
+                showVoucherList(urutkanVoucher(combinedList))
             } catch (e: Exception) {
-                tampilkanFallbackVouchers()
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                // Jika offline, tampilkan data lokal akun aktif (atau empty state jika kosong)
+                showVoucherList(urutkanVoucher(localVouchers))
             }
         }
     }
 
-    private fun tampilkanFallbackVouchers() {
-        val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
-        val statVoucher = sharedPref.getInt("stat_voucher", 0)
-
-        val fallbackList = listOf(
-            UserVoucherModel(
-                id = 1L,
-                user_id = userIdFromContext(),
-                nama_voucher = "Beli 2 Gratis 1",
-                kode_kupon = "KK-482910",
-                poin_terpotong = 500,
-                masa_berlaku = "2026-12-12",
-                status = "AKTIF"
-            )
-        )
-        showVoucherList(fallbackList)
+    private fun urutkanVoucher(list: List<UserVoucherModel>): List<UserVoucherModel> {
+        // 1. Tunjukkan QR (Aktif & Belum Terpakai), 2. Sudah Diklaim (Terpakai), 3. Kadaluarsa
+        return list.sortedBy { v ->
+            val isUsed = (v.status ?: "").equals("TERPAKAI", ignoreCase = true)
+            val isExpired = isVoucherExpired(v.masa_berlaku)
+            when {
+                !isUsed && !isExpired -> 0
+                isUsed -> 1
+                else -> 2
+            }
+        }
     }
 
-    private fun userIdFromContext(): Long {
-        val sessionManager = SessionManager(this)
-        return sessionManager.getUser()?.id ?: 1L
+    private fun ambilVoucherLokal(userIdKey: Long): List<UserVoucherModel> {
+        val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
+        val localSet = sharedPref.getStringSet("claimed_vouchers_list_$userIdKey", emptySet()) ?: emptySet()
+        val result = mutableListOf<UserVoucherModel>()
+        var index = 1L
+
+        for (entry in localSet) {
+            val parts = entry.split("|")
+            if (parts.size >= 4) {
+                val nama = parts[0]
+                val kode = parts[1]
+                val poin = parts[2].toIntOrNull() ?: 0
+                val masa = parts[3]
+                val status = if (parts.size >= 5) parts[4] else "AKTIF"
+                result.add(
+                    UserVoucherModel(
+                        id = index++,
+                        user_id = userIdKey,
+                        nama_voucher = nama,
+                        kode_kupon = kode,
+                        poin_terpotong = poin,
+                        masa_berlaku = masa,
+                        status = status
+                    )
+                )
+            }
+        }
+        return result
     }
 
     private fun isVoucherExpired(masaBerlaku: String?): Boolean {

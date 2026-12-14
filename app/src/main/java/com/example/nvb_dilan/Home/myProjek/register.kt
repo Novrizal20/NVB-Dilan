@@ -30,6 +30,9 @@ class register : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            // Bersihkan cache akun lama sebelum proses registrasi baru
+            getSharedPreferences("user_pref", MODE_PRIVATE).edit().clear().apply()
+
             // Kirim data registrasi ke halaman OTP
             val intent = Intent(this, otp::class.java).apply {
                 putExtra("EXTRA_NAME", name)

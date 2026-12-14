@@ -82,22 +82,32 @@ class VoucherFragment : Fragment() {
         val ctx = context ?: return
         if (_binding == null || !isAdded) return
 
+        // Reset state voucher yang sudah diklaim sebelum memuat data akun aktif
+        currentClaimedNames = emptySet()
+
         val sessionManager = SessionManager(ctx)
-        val userId = sessionManager.getUser()?.id ?: 1L
+        val rawUserId = sessionManager.getUser()?.id
+        val userId = if (rawUserId != null && rawUserId > 0L) rawUserId else null
+
         val sharedPref = ctx.getSharedPreferences("user_pref", Context.MODE_PRIVATE)
-        val localClaimed = sharedPref.getStringSet("claimed_voucher_names", emptySet()) ?: emptySet()
+        val localClaimed = if (userId != null) {
+            sharedPref.getStringSet("claimed_voucher_names_$userId", emptySet()) ?: emptySet()
+        } else {
+            emptySet()
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val resVouchers = SupabaseClient.instance.getVouchers()
-                val resMyVouchers = SupabaseClient.instance.getUserVouchers("eq.$userId")
-
                 val claimedNames = mutableSetOf<String>()
                 claimedNames.addAll(localClaimed)
 
-                if (resMyVouchers.isSuccessful && resMyVouchers.body() != null) {
-                    for (myV in resMyVouchers.body()!!) {
-                        claimedNames.add(myV.nama_voucher.trim().lowercase())
+                if (userId != null) {
+                    val resMyVouchers = SupabaseClient.instance.getUserVouchers("eq.$userId")
+                    if (resMyVouchers.isSuccessful && resMyVouchers.body() != null) {
+                        for (myV in resMyVouchers.body()!!) {
+                            claimedNames.add(myV.nama_voucher.trim().lowercase())
+                        }
                     }
                 }
 

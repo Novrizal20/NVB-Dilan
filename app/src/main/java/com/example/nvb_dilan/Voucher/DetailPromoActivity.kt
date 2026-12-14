@@ -4,11 +4,13 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.widget.SimpleAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,13 +28,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.ArrayList
-import java.util.Calendar
 import java.util.Date
 import java.util.HashMap
 import java.util.Locale
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.util.Log
 
 class DetailPromoActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDetailPromoBinding
@@ -59,7 +57,7 @@ class DetailPromoActivity : AppCompatActivity() {
         val userSession = sessionManager.getUser()
 
         val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
-        val saldoSaatIni = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 7450)
+        val saldoSaatIni = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 0)
 
         val poinFormatted = String.format(Locale("id", "ID"), "%,d", hargaPoin).replace(',', '.')
         val saldoFormatted = String.format(Locale("id", "ID"), "%,d", saldoSaatIni).replace(',', '.')
@@ -107,7 +105,8 @@ class DetailPromoActivity : AppCompatActivity() {
             }
 
             val currentUser = sessionManager.getUser()
-            val latestSaldo = currentUser?.saldo_poin ?: sharedPref.getInt("saldo_poin", 7450)
+            val userId = currentUser?.id ?: 0L
+            val latestSaldo = currentUser?.saldo_poin ?: sharedPref.getInt("saldo_poin", 0)
             val latestSaldoFormatted = String.format(Locale("id", "ID"), "%,d", latestSaldo).replace(',', '.')
 
             // Cek kecukupan saldo poin
@@ -120,72 +119,76 @@ class DetailPromoActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // Kurangi saldo poin & simpan ke SessionManager & SharedPreferences
+            // Kurangi saldo poin & simpan ke SessionManager & SharedPreferences per akun
             val sisaPoin = latestSaldo - hargaPoin
             sessionManager.updateSaldoPoin(sisaPoin)
-            
-            val currentVoucherCount = sharedPref.getInt("stat_voucher", 0) + 1
-            val currentTransaksiCount = sharedPref.getInt("stat_transaksi", 0) + 1
-            val claimedSet = sharedPref.getStringSet("claimed_voucher_names", null) ?: emptySet()
+
+            val keyClaimedNames = "claimed_voucher_names_$userId"
+            val keyClaimedList = "claimed_vouchers_list_$userId"
+
+            val currentVoucherCount = sharedPref.getInt("stat_voucher_$userId", 0) + 1
+            val currentTransaksiCount = sharedPref.getInt("stat_transaksi_$userId", 0) + 1
+            val claimedSet = sharedPref.getStringSet(keyClaimedNames, emptySet()) ?: emptySet()
             val newSet = claimedSet.toMutableSet()
             newSet.add(namaVoucher.trim().lowercase())
 
             val kodeKupon = "KK-" + (100000..999999).random()
 
-            // Simpan rincian kupon lokal agar instan tampil di Voucher Anda
+            // Simpan rincian kupon lokal per userId
             val voucherJson = "$namaVoucher|$kodeKupon|$hargaPoin|$masaBerlaku|AKTIF"
-            val localList = sharedPref.getStringSet("claimed_vouchers_list", emptySet()) ?: emptySet()
+            val localList = sharedPref.getStringSet(keyClaimedList, emptySet()) ?: emptySet()
             val updatedList = localList.toMutableSet()
             updatedList.add(voucherJson)
 
             sharedPref.edit()
                 .putInt("saldo_poin", sisaPoin)
-                .putInt("stat_voucher", currentVoucherCount)
-                .putInt("stat_transaksi", currentTransaksiCount)
-                .putStringSet("claimed_voucher_names", newSet)
-                .putStringSet("claimed_vouchers_list", updatedList)
+                .putInt("stat_voucher_$userId", currentVoucherCount)
+                .putInt("stat_transaksi_$userId", currentTransaksiCount)
+                .putStringSet(keyClaimedNames, newSet)
+                .putStringSet(keyClaimedList, updatedList)
                 .apply()
 
             val sisaFormatted = String.format(Locale("id", "ID"), "%,d", sisaPoin).replace(',', '.')
             binding.tvSaldoKamu.text = "$sisaFormatted Poin"
 
-            // Update Supabase API & catat transaksi penukaran voucher
-            lifecycleScope.launch {
-                try {
-                    val userId = if ((currentUser?.id ?: 0L) > 0L) currentUser!!.id!! else 2L
-                    SupabaseClient.instance.updateSaldoPoin("eq.$userId", mapOf("saldo_poin" to sisaPoin))
+            // Update Supabase API & catat transaksi penukaran voucher hanya jika userId valid
+            if (userId > 0L) {
+                lifecycleScope.launch {
+                    try {
+                        SupabaseClient.instance.updateSaldoPoin("eq.$userId", mapOf("saldo_poin" to sisaPoin))
 
-                    val transaksiBody = mapOf<String, Any>(
-                        "user_id" to userId,
-                        "judul_transaksi" to "Penukaran $namaVoucher",
-                        "tipe" to "TUKAR_VOUCHER",
-                        "poin" to hargaPoin,
-                        "catatan" to "Kode Kupon: $kodeKupon"
-                    )
-                    SupabaseClient.instance.createTransaksi(transaksiBody)
+                        val transaksiBody = mapOf<String, Any>(
+                            "user_id" to userId,
+                            "judul_transaksi" to "Penukaran $namaVoucher",
+                            "tipe" to "TUKAR_VOUCHER",
+                            "poin" to hargaPoin,
+                            "catatan" to "Kode Kupon: $kodeKupon"
+                        )
+                        SupabaseClient.instance.createTransaksi(transaksiBody)
 
-                    val cleanMasaBerlaku = if (masaBerlaku.contains("-") && masaBerlaku.trim().length >= 10) {
-                        masaBerlaku.trim().take(10)
-                    } else {
-                        "2026-12-12"
+                        val cleanMasaBerlaku = if (masaBerlaku.contains("-") && masaBerlaku.trim().length >= 10) {
+                            masaBerlaku.trim().take(10)
+                        } else {
+                            "2026-12-12"
+                        }
+
+                        val userVoucherBody = mapOf<String, Any>(
+                            "user_id" to userId,
+                            "nama_voucher" to namaVoucher,
+                            "kode_kupon" to kodeKupon,
+                            "poin_terpotong" to hargaPoin,
+                            "masa_berlaku" to cleanMasaBerlaku,
+                            "status" to "AKTIF"
+                        )
+                        val resUV = SupabaseClient.instance.createUserVoucher(userVoucherBody)
+                        if (!resUV.isSuccessful) {
+                            Log.e("DetailPromoActivity", "Gagal insert user_voucher (${resUV.code()}): ${resUV.errorBody()?.string()}")
+                        } else {
+                            Log.d("DetailPromoActivity", "Sukses insert user_voucher ke Supabase!")
+                        }
+                    } catch (e: Exception) {
+                        // Fallback lokal sudah tersimpan
                     }
-
-                    val userVoucherBody = mapOf<String, Any>(
-                        "user_id" to userId,
-                        "nama_voucher" to namaVoucher,
-                        "kode_kupon" to kodeKupon,
-                        "poin_terpotong" to hargaPoin,
-                        "masa_berlaku" to cleanMasaBerlaku,
-                        "status" to "AKTIF"
-                    )
-                    val resUV = SupabaseClient.instance.createUserVoucher(userVoucherBody)
-                    if (!resUV.isSuccessful) {
-                        Log.e("DetailPromoActivity", "Gagal insert user_voucher (${resUV.code()}): ${resUV.errorBody()?.string()}")
-                    } else {
-                        Log.d("DetailPromoActivity", "Sukses insert user_voucher ke Supabase!")
-                    }
-                } catch (e: Exception) {
-                    // Fallback
                 }
             }
 
@@ -200,11 +203,11 @@ class DetailPromoActivity : AppCompatActivity() {
                 .setTitle("🎉 Penukaran Poin Berhasil!")
                 .setMessage(
                     "Selamat! Penukaran poin berhasil dilakukan.\n\n" +
-                    "Voucher: $namaVoucher\n" +
-                    "Kode Kupon: $kodeKupon\n" +
-                    "Poin Terpotong: -$poinFormatted Poin\n" +
-                    "Sisa Saldo Poin: $sisaFormatted Poin\n\n" +
-                    "Tunjukkan QR Code di menu Member+ kepada kasir saat bertransaksi."
+                            "Voucher: $namaVoucher\n" +
+                            "Kode Kupon: $kodeKupon\n" +
+                            "Poin Terpotong: -$poinFormatted Poin\n" +
+                            "Sisa Saldo Poin: $sisaFormatted Poin\n\n" +
+                            "Tunjukkan QR Code di menu Member+ kepada kasir saat bertransaksi."
                 )
                 .setPositiveButton("Selesai") { dialog, _ ->
                     dialog.dismiss()
