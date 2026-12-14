@@ -95,11 +95,15 @@ class DetailMenuActivity : AppCompatActivity() {
             val totalPoinMasuk = totalPoinDapat + bonusTantangan
             val saldoBaru = saldoAwal + totalPoinMasuk
 
-            // Simpan saldo poin baru & increment transaksi ke SessionManager & SharedPreferences
+            // Simpan saldo poin baru & akumulasi poin seumur hidup
             sessionManager.updateSaldoPoin(saldoBaru)
             val currentTransaksiCount = sharedPref.getInt("stat_transaksi", 0) + 1
+            val currentAkumulasi = sharedPref.getInt("total_poin_akumulasi", saldoAwal)
+            val newAkumulasi = currentAkumulasi + totalPoinMasuk
+
             sharedPref.edit()
                 .putInt("saldo_poin", saldoBaru)
+                .putInt("total_poin_akumulasi", newAkumulasi)
                 .putInt("stat_transaksi", currentTransaksiCount)
                 .apply()
 

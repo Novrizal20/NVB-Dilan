@@ -91,7 +91,7 @@
                         android:backgroundTint="@color/white"
                         android:paddingHorizontal="14dp"
                         android:paddingVertical="8dp"
-                        android:text="Kue &amp; Roti"
+                        android:text="Kue"
                         android:textColor="@color/espresso"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -111,79 +111,12 @@
                 </LinearLayout>
             </HorizontalScrollView>
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardFlash"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:layout_marginBottom="20dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                app:cardBackgroundColor="@color/deep_navy"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="4dp">
-
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:padding="18dp">
-
-                    <TextView
-                        android:id="@+id/tvFlashBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_header_banner"
-                        android:backgroundTint="@color/member_gold"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="3dp"
-                        android:text="FLASH SALE"
-                        android:textColor="@color/espresso"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
-
-                    <TextView
-                        android:id="@+id/tvFlashTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:fontFamily="@font/outfit_bold"
-                        android:text="Kopi Hemat Rp 25.000"
-                        android:textColor="@color/white"
-                        android:textSize="22sp"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/tvFlashBadge" />
-
-                    <TextView
-                        android:id="@+id/tvFlashDesc"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Tukarkan 2.500 poin untuk voucher diskon Rp 25.000 semua varian kopi"
-                        android:textColor="@color/cream_70"
-                        android:textSize="12sp"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/tvFlashTitle" />
-                </androidx.constraintlayout.widget.ConstraintLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:fontFamily="@font/outfit_bold"
-                android:text="Tukar Voucher Tersedia"
-                android:textColor="@color/espresso"
-                android:textSize="16sp" />
-
             <!-- RecyclerView Dinamis untuk daftar voucher dari Supabase -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvVoucherList"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
                 android:nestedScrollingEnabled="false" />
 
             <TextView

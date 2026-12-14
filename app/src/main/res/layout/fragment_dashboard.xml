@@ -96,7 +96,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="24dp"
                 android:layout_marginTop="4dp"
-                android:text="Nikmati cashback 5% &amp; promo kopi eksklusif hari ini"
+                android:text="Kumpulkan poinmu dan tukar dengan voucher menarik"
                 android:textColor="#888888"
                 android:textSize="13sp"
                 app:layout_constraintStart_toStartOf="parent"
@@ -137,6 +137,7 @@
                         android:text="ID: PP-8829-4412"
                         android:textColor="#9E9E9E"
                         android:textSize="11sp"
+                        android:visibility="gone"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toBottomOf="@+id/tvCardTier" />
 
@@ -285,7 +286,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Beli 2 Kopi Kenangan Mantan sebelum Pukul 15:00"
+                        android:text="Beli 2 Kopi Kenangan Mantan hari ini"
                         android:textColor="#888888"
                         android:textSize="12sp"
                         app:layout_constraintTop_toBottomOf="@+id/tvTantanganTitle" />
@@ -438,8 +439,8 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@+id/tvMenuKopi" />
 
-            <HorizontalScrollView
-                android:id="@+id/scrollKopi"
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvMenuKopi"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -447,332 +448,9 @@
                 android:paddingStart="24dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="4dp"
-                android:scrollbars="none"
-                app:layout_constraintTop_toBottomOf="@+id/tvMenuKopiSub">
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardKopi1"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:layout_width="156dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        app:cardBackgroundColor="@color/white"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="2dp">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="14dp">
-
-                            <TextView
-                                android:id="@+id/kopi1Icon"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
-                                android:background="@drawable/bg_circle_nutrition"
-                                android:backgroundTint="#FFF3E0"
-                                android:gravity="center"
-                                android:text="☕"
-                                android:textSize="26sp"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toTopOf="parent" />
-
-                            <TextView
-                                android:id="@+id/kopi1Nama"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Kopi Kenangan Mantan"
-                                android:textColor="@color/espresso"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi1Icon" />
-
-                            <TextView
-                                android:id="@+id/kopi1Desc"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Kopi susu gula aren"
-                                android:textColor="#888888"
-                                android:textSize="11sp"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi1Nama" />
-
-                            <TextView
-                                android:id="@+id/kopi1Harga"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Rp 18.000"
-                                android:textColor="@color/coffee_brown"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi1Desc" />
-
-                            <TextView
-                                android:id="@+id/kopi1Poin"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="+18 poin"
-                                android:textColor="@color/poin_masuk"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi1Harga" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardKopi2"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:layout_width="156dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        app:cardBackgroundColor="@color/white"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="2dp">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="14dp">
-
-                            <TextView
-                                android:id="@+id/kopi2Icon"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
-                                android:background="@drawable/bg_circle_nutrition"
-                                android:backgroundTint="#FCE4EC"
-                                android:gravity="center"
-                                android:text="☕"
-                                android:textSize="26sp"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toTopOf="parent" />
-
-                            <TextView
-                                android:id="@+id/kopi2Nama"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Caffe Latte"
-                                android:textColor="@color/espresso"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi2Icon" />
-
-                            <TextView
-                                android:id="@+id/kopi2Desc"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Espresso dan susu steamed"
-                                android:textColor="#888888"
-                                android:textSize="11sp"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi2Nama" />
-
-                            <TextView
-                                android:id="@+id/kopi2Harga"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Rp 24.000"
-                                android:textColor="@color/coffee_brown"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi2Desc" />
-
-                            <TextView
-                                android:id="@+id/kopi2Poin"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="+24 poin"
-                                android:textColor="@color/poin_masuk"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi2Harga" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardKopi3"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:layout_width="156dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        app:cardBackgroundColor="@color/white"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="2dp">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="14dp">
-
-                            <TextView
-                                android:id="@+id/kopi3Icon"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
-                                android:background="@drawable/bg_circle_nutrition"
-                                android:backgroundTint="#E8F5E9"
-                                android:gravity="center"
-                                android:text="☕"
-                                android:textSize="26sp"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toTopOf="parent" />
-
-                            <TextView
-                                android:id="@+id/kopi3Nama"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Cappuccino"
-                                android:textColor="@color/espresso"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi3Icon" />
-
-                            <TextView
-                                android:id="@+id/kopi3Desc"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Foam lembut, rasa pekat"
-                                android:textColor="#888888"
-                                android:textSize="11sp"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi3Nama" />
-
-                            <TextView
-                                android:id="@+id/kopi3Harga"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Rp 24.000"
-                                android:textColor="@color/coffee_brown"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi3Desc" />
-
-                            <TextView
-                                android:id="@+id/kopi3Poin"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="+24 poin"
-                                android:textColor="@color/poin_masuk"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi3Harga" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardKopi4"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:layout_width="156dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        app:cardBackgroundColor="@color/white"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="2dp">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="14dp">
-
-                            <TextView
-                                android:id="@+id/kopi4Icon"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
-                                android:background="@drawable/bg_circle_nutrition"
-                                android:backgroundTint="#EDE7F6"
-                                android:gravity="center"
-                                android:text="☕"
-                                android:textSize="26sp"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toTopOf="parent" />
-
-                            <TextView
-                                android:id="@+id/kopi4Nama"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Americano"
-                                android:textColor="@color/espresso"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi4Icon" />
-
-                            <TextView
-                                android:id="@+id/kopi4Desc"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Espresso dan air panas"
-                                android:textColor="#888888"
-                                android:textSize="11sp"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi4Nama" />
-
-                            <TextView
-                                android:id="@+id/kopi4Harga"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Rp 20.000"
-                                android:textColor="@color/coffee_brown"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi4Desc" />
-
-                            <TextView
-                                android:id="@+id/kopi4Poin"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="+20 poin"
-                                android:textColor="@color/poin_masuk"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kopi4Harga" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                </LinearLayout>
-            </HorizontalScrollView>
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                android:orientation="horizontal"
+                app:layout_constraintTop_toBottomOf="@+id/tvMenuKopiSub" />
 
             <TextView
                 android:id="@+id/tvMenuKue"
@@ -781,11 +459,11 @@
                 android:layout_marginStart="24dp"
                 android:layout_marginTop="28dp"
                 android:fontFamily="@font/outfit_bold"
-                android:text="Kue &amp; Roti"
+                android:text="Kue"
                 android:textColor="@color/espresso"
                 android:textSize="16sp"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/scrollKopi" />
+                app:layout_constraintTop_toBottomOf="@+id/rvMenuKopi" />
 
             <TextView
                 android:id="@+id/tvMenuKueSub"
@@ -798,8 +476,8 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@+id/tvMenuKue" />
 
-            <HorizontalScrollView
-                android:id="@+id/scrollKue"
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvMenuKue"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -807,332 +485,9 @@
                 android:paddingStart="24dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="4dp"
-                android:scrollbars="none"
-                app:layout_constraintTop_toBottomOf="@+id/tvMenuKueSub">
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardKue1"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:layout_width="156dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        app:cardBackgroundColor="@color/white"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="2dp">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="14dp">
-
-                            <TextView
-                                android:id="@+id/kue1Icon"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
-                                android:background="@drawable/bg_circle_nutrition"
-                                android:backgroundTint="#FCE4EC"
-                                android:gravity="center"
-                                android:text="🍰"
-                                android:textSize="26sp"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toTopOf="parent" />
-
-                            <TextView
-                                android:id="@+id/kue1Nama"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Mont Blanc"
-                                android:textColor="@color/espresso"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue1Icon" />
-
-                            <TextView
-                                android:id="@+id/kue1Desc"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Krim kastanye lembut"
-                                android:textColor="#888888"
-                                android:textSize="11sp"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue1Nama" />
-
-                            <TextView
-                                android:id="@+id/kue1Harga"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Rp 28.000"
-                                android:textColor="@color/coffee_brown"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue1Desc" />
-
-                            <TextView
-                                android:id="@+id/kue1Poin"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="+28 poin"
-                                android:textColor="@color/poin_masuk"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue1Harga" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardKue2"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:layout_width="156dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        app:cardBackgroundColor="@color/white"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="2dp">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="14dp">
-
-                            <TextView
-                                android:id="@+id/kue2Icon"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
-                                android:background="@drawable/bg_circle_nutrition"
-                                android:backgroundTint="#FFF3E0"
-                                android:gravity="center"
-                                android:text="🥐"
-                                android:textSize="26sp"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toTopOf="parent" />
-
-                            <TextView
-                                android:id="@+id/kue2Nama"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Croissant Almond"
-                                android:textColor="@color/espresso"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue2Icon" />
-
-                            <TextView
-                                android:id="@+id/kue2Desc"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Renyah dengan isi almond"
-                                android:textColor="#888888"
-                                android:textSize="11sp"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue2Nama" />
-
-                            <TextView
-                                android:id="@+id/kue2Harga"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Rp 22.000"
-                                android:textColor="@color/coffee_brown"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue2Desc" />
-
-                            <TextView
-                                android:id="@+id/kue2Poin"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="+22 poin"
-                                android:textColor="@color/poin_masuk"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue2Harga" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardKue3"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:layout_width="156dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        app:cardBackgroundColor="@color/white"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="2dp">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="14dp">
-
-                            <TextView
-                                android:id="@+id/kue3Icon"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
-                                android:background="@drawable/bg_circle_nutrition"
-                                android:backgroundTint="#EFEBE9"
-                                android:gravity="center"
-                                android:text="🍫"
-                                android:textSize="26sp"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toTopOf="parent" />
-
-                            <TextView
-                                android:id="@+id/kue3Nama"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Brownies Choco"
-                                android:textColor="@color/espresso"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue3Icon" />
-
-                            <TextView
-                                android:id="@+id/kue3Desc"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Cokelat pekat dan lembut"
-                                android:textColor="#888888"
-                                android:textSize="11sp"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue3Nama" />
-
-                            <TextView
-                                android:id="@+id/kue3Harga"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Rp 18.000"
-                                android:textColor="@color/coffee_brown"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue3Desc" />
-
-                            <TextView
-                                android:id="@+id/kue3Poin"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="+18 poin"
-                                android:textColor="@color/poin_masuk"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue3Harga" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardKue4"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:layout_width="156dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        app:cardBackgroundColor="@color/white"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="2dp">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="14dp">
-
-                            <TextView
-                                android:id="@+id/kue4Icon"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
-                                android:background="@drawable/bg_circle_nutrition"
-                                android:backgroundTint="#E3F2FD"
-                                android:gravity="center"
-                                android:text="🍩"
-                                android:textSize="26sp"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toTopOf="parent" />
-
-                            <TextView
-                                android:id="@+id/kue4Nama"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Donat Gula"
-                                android:textColor="@color/espresso"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue4Icon" />
-
-                            <TextView
-                                android:id="@+id/kue4Desc"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Empuk, taburan gula halus"
-                                android:textColor="#888888"
-                                android:textSize="11sp"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue4Nama" />
-
-                            <TextView
-                                android:id="@+id/kue4Harga"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Rp 12.000"
-                                android:textColor="@color/coffee_brown"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue4Desc" />
-
-                            <TextView
-                                android:id="@+id/kue4Poin"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="+12 poin"
-                                android:textColor="@color/poin_masuk"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintTop_toBottomOf="@+id/kue4Harga" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                </LinearLayout>
-            </HorizontalScrollView>
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                android:orientation="horizontal"
+                app:layout_constraintTop_toBottomOf="@+id/tvMenuKueSub" />
 
             <TextView
                 android:id="@+id/tvCatatanMenu"
@@ -1147,8 +502,9 @@
                 android:text="Menu dan harga di halaman ini masih berupa contoh."
                 android:textColor="@color/espresso"
                 android:textSize="12sp"
+                android:visibility="gone"
                 app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/scrollKue" />
+                app:layout_constraintTop_toBottomOf="@+id/rvMenuKue" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
     </ScrollView>

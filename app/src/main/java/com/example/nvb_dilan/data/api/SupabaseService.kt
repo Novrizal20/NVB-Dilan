@@ -1,5 +1,6 @@
 package com.example.nvb_dilan.data.api
 
+import com.example.nvb_dilan.data.model.MenuModel
 import com.example.nvb_dilan.data.model.TransaksiModel
 import com.example.nvb_dilan.data.model.UserModel
 import com.example.nvb_dilan.data.model.UserVoucherModel
@@ -40,6 +41,16 @@ interface SupabaseService {
     suspend fun loginUser(
         @Query("username") username: String,
         @Query("password") password: String
+    ): Response<List<UserModel>>
+
+    @Headers(
+        "apikey: $API_KEY",
+        "Authorization: Bearer $API_KEY",
+        "Accept-Profile: mobile"
+    )
+    @GET("users")
+    suspend fun getUserById(
+        @Query("id") id: String
     ): Response<List<UserModel>>
 
     @Headers(
@@ -197,4 +208,13 @@ interface SupabaseService {
         @Query("kode_kupon") kodeKupon: String,
         @Body voucher: Map<String, @JvmSuppressWildcards Any>
     ): Response<Unit>
+
+    // ================= MENU =================
+    @Headers(
+        "apikey: $API_KEY",
+        "Authorization: Bearer $API_KEY",
+        "Accept-Profile: mobile"
+    )
+    @GET("menu")
+    suspend fun getMenu(): Response<List<MenuModel>>
 }

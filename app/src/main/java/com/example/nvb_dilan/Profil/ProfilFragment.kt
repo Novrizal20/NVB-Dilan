@@ -228,59 +228,14 @@ class ProfilFragment : Fragment() {
             binding.imgProfile.setImageResource(R.drawable.foto_gue)
         }
 
-        val saldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 500)
-        val saldoFormatted = String.format(Locale("id", "ID"), "%,d", saldo).replace(',', '.')
-
+        val currentSaldo = userSession?.saldo_poin ?: sharedPref.getInt("saldo_poin", 500)
+        val saldoFormatted = String.format(Locale("id", "ID"), "%,d", currentSaldo).replace(',', '.')
         binding.tvStatPoin.text = saldoFormatted
 
-        val levelNum: Int
-        val tierName: String
-        val threshold: Int
-        val nextName: String
-
-        when {
-            saldo < 2500 -> {
-                levelNum = 1
-                tierName = "Bronze Member"
-                threshold = 2500
-                nextName = "Silver"
-            }
-            saldo < 5000 -> {
-                levelNum = 2
-                tierName = "Silver Member"
-                threshold = 5000
-                nextName = "Gold"
-            }
-            saldo < 10000 -> {
-                levelNum = 3
-                tierName = "Gold Member"
-                threshold = 10000
-                nextName = "Platinum"
-            }
-            else -> {
-                levelNum = 4
-                tierName = "Platinum Member"
-                threshold = 10000
-                nextName = "Maksimal"
-            }
-        }
-
-        binding.tvTingkatJudul.text = "Tingkat Eksklusif Level $levelNum dari 4"
-        binding.tvTingkatNama.text = tierName
-        binding.tvBadgeSejak.text = tierName.uppercase()
-
-        binding.progressKemajuan.max = threshold
-        binding.progressKemajuan.progress = saldo.coerceAtMost(threshold)
-
-        binding.tvKemajuanNilai.text = "$saldoFormatted / ${String.format(Locale("id", "ID"), "%,d", threshold).replace(',', '.')} Poin"
-
-        val sisa = (threshold - saldo).coerceAtLeast(0)
-        val sisaFormatted = String.format(Locale("id", "ID"), "%,d", sisa).replace(',', '.')
-        if (levelNum < 4) {
-            binding.tvKemajuanLabel.text = "Menuju $nextName ($sisaFormatted Poin lagi)"
-        } else {
-            binding.tvKemajuanLabel.text = "Tingkat Tertinggi (Platinum Member)"
-        }
+        // Hitung Tier Level berdasarkan Poin Akumulasi Seumur Hidup (bukan saldo yang bisa berkurang saat tukar voucher)
+        val localAkumulasi = sharedPref.getInt("total_poin_akumulasi", currentSaldo)
+        val poinAkumulasi = maxOf(currentSaldo, localAkumulasi)
+        updateTierUi(poinAkumulasi)
 
         // Muat jumlah transaksi & voucher aktif secara dinamis (Lokal + Supabase Sync)
         val localTransaksiCount = sharedPref.getInt("stat_transaksi", 0)
@@ -291,7 +246,16 @@ class ProfilFragment : Fragment() {
         val userId = userSession?.id ?: 1L
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                // Sync transaksi
+                // Sync data user terbaru dari Supabase (level_member & saldo_poin)
+                val resUser = SupabaseClient.instance.getUserById("eq.$userId")
+                if (resUser.isSuccessful && !resUser.body().isNullOrEmpty()) {
+                    val latestUser = resUser.body()!!.first()
+                    sessionManager.saveUser(latestUser)
+                    sessionManager.updateSaldoPoin(latestUser.saldo_poin)
+                    updateTierUi(latestUser.saldo_poin, latestUser.level_member)
+                }
+
+                // Sync transaksi & akumulasi poin seumur hidup dari Supabase
                 val resT = SupabaseClient.instance.getTransaksi("eq.$userId")
                 if (resT.isSuccessful && !resT.body().isNullOrEmpty()) {
                     val listT = resT.body()!!
@@ -313,6 +277,85 @@ class ProfilFragment : Fragment() {
             } catch (e: Exception) {
                 // Pertahankan nilai lokal jika offline
             }
+        }
+    }
+
+    private fun updateTierUi(poinAkumulasi: Int, dbLevel: String? = null) {
+        if (_binding == null) return
+        val sessionManager = SessionManager(requireContext())
+        val userSession = sessionManager.getUser()
+        val rawLevel = dbLevel ?: userSession?.level_member ?: ""
+
+        val levelNum: Int
+        val tierName: String
+        val threshold: Int
+        val nextName: String
+
+        if (rawLevel.contains("Platinum", ignoreCase = true)) {
+            levelNum = 4
+            tierName = "Platinum Member"
+            threshold = 10000
+            nextName = "Maksimal"
+        } else if (rawLevel.contains("Gold", ignoreCase = true)) {
+            levelNum = 3
+            tierName = "Gold Member"
+            threshold = 10000
+            nextName = "Platinum"
+        } else if (rawLevel.contains("Silver", ignoreCase = true)) {
+            levelNum = 2
+            tierName = "Silver Member"
+            threshold = 5000
+            nextName = "Gold"
+        } else if (rawLevel.contains("Bronze", ignoreCase = true)) {
+            levelNum = 1
+            tierName = "Bronze Member"
+            threshold = 2500
+            nextName = "Silver"
+        } else {
+            when {
+                poinAkumulasi < 2500 -> {
+                    levelNum = 1
+                    tierName = "Bronze Member"
+                    threshold = 2500
+                    nextName = "Silver"
+                }
+                poinAkumulasi < 5000 -> {
+                    levelNum = 2
+                    tierName = "Silver Member"
+                    threshold = 5000
+                    nextName = "Gold"
+                }
+                poinAkumulasi < 10000 -> {
+                    levelNum = 3
+                    tierName = "Gold Member"
+                    threshold = 10000
+                    nextName = "Platinum"
+                }
+                else -> {
+                    levelNum = 4
+                    tierName = "Platinum Member"
+                    threshold = 10000
+                    nextName = "Maksimal"
+                }
+            }
+        }
+
+        binding.tvTingkatJudul.text = "Tingkat Eksklusif Level $levelNum dari 4"
+        binding.tvTingkatNama.text = tierName
+        binding.tvBadgeSejak.text = tierName.uppercase()
+
+        binding.progressKemajuan.max = threshold
+        binding.progressKemajuan.progress = poinAkumulasi.coerceAtMost(threshold)
+
+        val akumulasiFormatted = String.format(Locale("id", "ID"), "%,d", poinAkumulasi).replace(',', '.')
+        binding.tvKemajuanNilai.text = "$akumulasiFormatted / ${String.format(Locale("id", "ID"), "%,d", threshold).replace(',', '.')} Poin"
+
+        val sisa = (threshold - poinAkumulasi).coerceAtLeast(0)
+        val sisaFormatted = String.format(Locale("id", "ID"), "%,d", sisa).replace(',', '.')
+        if (levelNum < 4) {
+            binding.tvKemajuanLabel.text = "Menuju $nextName ($sisaFormatted Poin lagi)"
+        } else {
+            binding.tvKemajuanLabel.text = "Tingkat Tertinggi (Platinum Member)"
         }
     }
 

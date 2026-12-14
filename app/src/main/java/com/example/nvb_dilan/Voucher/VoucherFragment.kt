@@ -28,6 +28,7 @@ class VoucherFragment : Fragment() {
 
     private var allVouchers: List<VoucherModel> = emptyList()
     private var selectedCategory: String = "semua"
+    private var currentClaimedNames: Set<String> = emptySet()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -59,11 +60,6 @@ class VoucherFragment : Fragment() {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
-
-        // Klik banner flash sale
-        binding.cardFlash.setOnClickListener {
-            showDetail("Kopi Kenangan - Voucher Diskon Rp 25.000", 2500, "Berlaku untuk semua varian kopi di seluruh gerai Kopi Kenangan.", "2026-12-12")
-        }
 
         // Datang dari Dashboard
         val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
@@ -103,27 +99,30 @@ class VoucherFragment : Fragment() {
                     }
                 }
 
+                currentClaimedNames = claimedNames
+
                 if (resVouchers.isSuccessful && resVouchers.body() != null) {
                     allVouchers = resVouchers.body()!!
-                    applyFilterAndSearch(claimedNames)
+                    applyFilterAndSearch()
                 } else {
-                    tampilkanFallbackVouchers(claimedNames)
+                    tampilkanFallbackVouchers()
                 }
             } catch (e: Exception) {
                 val sharedPref = requireContext().getSharedPreferences("user_pref", Context.MODE_PRIVATE)
                 val localClaimed = sharedPref.getStringSet("claimed_voucher_names", emptySet()) ?: emptySet()
-                tampilkanFallbackVouchers(localClaimed)
+                currentClaimedNames = localClaimed
+                tampilkanFallbackVouchers()
             }
         }
     }
 
-    private fun tampilkanFallbackVouchers(claimedNames: Set<String>) {
+    private fun tampilkanFallbackVouchers() {
         allVouchers = listOf(
             VoucherModel(1L, "Beli 2 Gratis 1", "Kopi Kenangan", "kopi", 500, "2026-12-12", "Letss goo"),
             VoucherModel(2L, "Diskon 20%", "Kopi Kenangan", "spesial", 1000, "2026-12-12", "Enak nyooo"),
             VoucherModel(3L, "Gratis 1 Croissant Almond", "Kopi Kenangan", "kue", 500, "2026-12-12", "Minimal belanja rp200.000")
         )
-        applyFilterAndSearch(claimedNames)
+        applyFilterAndSearch()
     }
 
     private fun filterCategory(category: String, pillView: TextView) {
@@ -136,19 +135,27 @@ class VoucherFragment : Fragment() {
             )
             pill.setTextColor(ContextCompat.getColor(requireContext(), if (on) R.color.white else R.color.espresso))
         }
+
         applyFilterAndSearch()
     }
 
-    private fun applyFilterAndSearch(claimedNames: Set<String> = emptySet()) {
+    private fun applyFilterAndSearch() {
         val query = binding.etCari.text.toString().trim().lowercase()
 
         val filtered = allVouchers.filter { v ->
-            val matchCategory = selectedCategory == "semua" || (v.kategori?.lowercase() == selectedCategory)
+            val cat = (v.kategori ?: "").lowercase()
+            val matchCategory = when (selectedCategory) {
+                "semua" -> true
+                "kopi" -> cat == "kopi"
+                "kue" -> cat == "kue" || cat == "roti" || cat == "pastry"
+                "spesial", "paket" -> cat == "spesial" || cat == "paket" || cat == "bundling"
+                else -> true
+            }
             val matchQuery = query.isEmpty() || (v.nama_voucher?.lowercase()?.contains(query) == true)
             matchCategory && matchQuery
         }
 
-        binding.rvVoucherList.adapter = VoucherAdapter(filtered, claimedNames) { v ->
+        binding.rvVoucherList.adapter = VoucherAdapter(filtered, currentClaimedNames) { v ->
             showDetail(
                 nama = v.nama_voucher ?: "Voucher Promo",
                 poin = v.poin_dibutuhkan ?: 500,
